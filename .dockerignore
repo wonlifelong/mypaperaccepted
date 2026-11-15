@@ -1,0 +1,10 @@
+**
+!requirements-public.txt
+!public_app.py
+!seedlit/
+!seedlit/*.py
+!config/
+!config/*.json
+!docs/
+!docs/*.md
+

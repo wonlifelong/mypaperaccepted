@@ -1,0 +1,478 @@
+{
+  "name": "林木种苗 · 赤皮青冈",
+  "synonyms": [
+    {
+      "name": "赤皮青冈",
+      "source": "拉丁学名：Kew POWO；中文名：课题预置",
+      "url": "https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:296186-1",
+      "terms": [
+        "Quercus gilva",
+        "Cyclobalanopsis gilva",
+        "赤皮青冈",
+        "赤皮青岡"
+      ]
+    }
+  ],
+  "species": [
+    "Quercus gilva",
+    "Cyclobalanopsis gilva",
+    "赤皮青冈",
+    "赤皮青岡",
+    "Quercus robur",
+    "Quercus ilex",
+    "Quercus suber",
+    "Quercus variabilis",
+    "Quercus serrata"
+  ],
+  "rules": [
+    {
+      "grade": "A",
+      "label": "标题、摘要或关键词明确涉及目标物种",
+      "all": [
+        [
+          "Quercus gilva",
+          "Cyclobalanopsis gilva",
+          "赤皮青冈",
+          "赤皮青岡"
+        ]
+      ]
+    },
+    {
+      "grade": "D",
+      "label": "综述或证据综合",
+      "all": [
+        [
+          "review",
+          "systematic review",
+          "meta-analysis",
+          "综述",
+          "系统评价",
+          "荟萃分析"
+        ]
+      ]
+    },
+    {
+      "grade": "D",
+      "label": "宏观生态或分布背景",
+      "all": [
+        [
+          "macroecology",
+          "biogeography",
+          "forest dynamics",
+          "species distribution model",
+          "宏观生态",
+          "生物地理",
+          "分布模型",
+          "群落动态"
+        ]
+      ]
+    },
+    {
+      "grade": "B",
+      "label": "同属、同科或栎类种苗相关",
+      "all": [
+        [
+          "Quercus",
+          "Cyclobalanopsis",
+          "Fagaceae",
+          "栎属",
+          "青冈属",
+          "壳斗科",
+          "oak",
+          "oaks",
+          "acorn",
+          "acorns"
+        ],
+        [
+          "seed",
+          "seeds",
+          "acorn",
+          "acorns",
+          "seedling",
+          "germination",
+          "种子",
+          "种苗",
+          "萌发",
+          "坚果"
+        ]
+      ]
+    },
+    {
+      "grade": "C",
+      "label": "种子内生菌、生理或组成方法相关",
+      "all": [
+        [
+          "seed",
+          "seeds",
+          "acorn",
+          "acorns",
+          "seedling",
+          "germination",
+          "种子",
+          "种苗",
+          "萌发",
+          "坚果"
+        ],
+        [
+          "endophyte",
+          "endophytes",
+          "endophytic",
+          "surface sterilization",
+          "surface sterilisation",
+          "germination",
+          "dormancy",
+          "seed physiology",
+          "biochemical composition",
+          "seed storage",
+          "desiccation",
+          "内生菌",
+          "消毒",
+          "种子生理",
+          "休眠",
+          "萌发",
+          "内含物"
+        ]
+      ]
+    }
+  ],
+  "methods": [
+    {
+      "id": "plant",
+      "label": "研究植物名称",
+      "keywords": [
+        "Quercus",
+        "Cyclobalanopsis",
+        "赤皮青冈",
+        "plant species",
+        "host plant",
+        "属植物",
+        "供试植物"
+      ]
+    },
+    {
+      "id": "sample",
+      "label": "样本类型",
+      "keywords": [
+        "seed",
+        "seeds",
+        "acorn",
+        "acorns",
+        "seedling",
+        "kernels",
+        "cotyledons",
+        "种子",
+        "坚果",
+        "子叶",
+        "幼苗",
+        "胚"
+      ]
+    },
+    {
+      "id": "site",
+      "label": "采样部位",
+      "keywords": [
+        "seed coat",
+        "pericarp",
+        "cotyledon",
+        "embryo",
+        "endosperm",
+        "radicle",
+        "root",
+        "collected from",
+        "种皮",
+        "果皮",
+        "子叶",
+        "胚乳",
+        "胚根",
+        "采自",
+        "采集部位"
+      ]
+    },
+    {
+      "id": "coat",
+      "label": "是否去除果皮/种皮",
+      "keywords": [
+        "dehulled",
+        "dehusked",
+        "peeled",
+        "seed coat was removed",
+        "pericarp was removed",
+        "testa was removed",
+        "去皮",
+        "去除种皮",
+        "剥去",
+        "去除果皮",
+        "去壳"
+      ]
+    },
+    {
+      "id": "sterilization",
+      "label": "是否表面消毒及试剂/时间",
+      "keywords": [
+        "surface sterilized",
+        "surface-sterilized",
+        "surface sterilization",
+        "surface sterilisation",
+        "surface disinfected",
+        "sodium hypochlorite",
+        "ethanol",
+        "NaClO",
+        "mercuric chloride",
+        "表面消毒",
+        "表面灭菌",
+        "次氯酸钠",
+        "乙醇",
+        "升汞"
+      ]
+    },
+    {
+      "id": "sterile_check",
+      "label": "是否验证表面消毒效果",
+      "keywords": [
+        "sterility check",
+        "sterilization efficacy",
+        "effectiveness of surface sterilization",
+        "no microbial growth",
+        "negative control",
+        "消毒效果",
+        "无菌验证",
+        "无菌生长",
+        "阴性对照"
+      ]
+    },
+    {
+      "id": "rinse",
+      "label": "是否采用末次漂洗水培养验证",
+      "keywords": [
+        "final rinse",
+        "last rinse",
+        "final wash",
+        "last washing water",
+        "last rinsing water",
+        "末次漂洗",
+        "最后一次冲洗",
+        "末次冲洗",
+        "最终漂洗液"
+      ]
+    },
+    {
+      "id": "imprint",
+      "label": "是否进行组织印迹验证",
+      "keywords": [
+        "tissue imprint",
+        "imprint method",
+        "imprinted",
+        "imprinting",
+        "pressed onto",
+        "印迹",
+        "组织印迹",
+        "压印"
+      ]
+    },
+    {
+      "id": "microbe",
+      "label": "目标微生物（内生细菌/真菌）",
+      "keywords": [
+        "endophytic bacteria",
+        "bacterial endophytes",
+        "endophytic fungi",
+        "fungal endophytes",
+        "seed microbiota",
+        "内生细菌",
+        "内生真菌",
+        "内生菌"
+      ]
+    },
+    {
+      "id": "isolation",
+      "label": "分离方法",
+      "keywords": [
+        "isolation method",
+        "were isolated",
+        "serial dilution",
+        "spread plate",
+        "plated onto",
+        "tissue segments",
+        "tissue culture",
+        "homogenized",
+        "稀释涂布",
+        "分离方法",
+        "组织块",
+        "平板分离",
+        "匀浆"
+      ]
+    },
+    {
+      "id": "medium",
+      "label": "培养基名称",
+      "keywords": [
+        "potato dextrose agar",
+        "nutrient agar",
+        "tryptic soy agar",
+        "Luria-Bertani",
+        "malt extract agar",
+        "PDA",
+        "TSA",
+        "R2A",
+        "培养基",
+        "马铃薯葡萄糖琼脂",
+        "营养琼脂"
+      ]
+    },
+    {
+      "id": "replicates",
+      "label": "实验重复数",
+      "keywords": [
+        "replicate",
+        "replicates",
+        "replications",
+        "triplicate",
+        "biological replicates",
+        "independent experiments",
+        "重复数",
+        "重复实验",
+        "三次重复",
+        "生物学重复"
+      ]
+    },
+    {
+      "id": "identification",
+      "label": "菌株鉴定方法",
+      "keywords": [
+        "16S rRNA",
+        "16S ribosomal RNA",
+        "ITS",
+        "internal transcribed spacer",
+        "sequencing",
+        "MALDI-TOF",
+        "形态鉴定",
+        "分子鉴定",
+        "测序"
+      ]
+    },
+    {
+      "id": "reinoculation",
+      "label": "是否进行回接试验",
+      "keywords": [
+        "reinoculation",
+        "re-inoculation",
+        "reinoculated",
+        "re-inoculated",
+        "reintroduction",
+        "Koch's postulates",
+        "回接",
+        "重新接种",
+        "再接种",
+        "柯赫"
+      ]
+    },
+    {
+      "id": "results",
+      "label": "主要研究结果",
+      "keywords": [
+        "results showed",
+        "results indicated",
+        "we found",
+        "significantly increased",
+        "significantly decreased",
+        "isolates were obtained",
+        "结果显示",
+        "结果表明",
+        "显著提高",
+        "显著降低",
+        "共分离"
+      ]
+    }
+  ],
+  "composition": [
+    {
+      "id": "water",
+      "label": "水分及含量",
+      "keywords": [
+        "moisture content",
+        "water content",
+        "含水率",
+        "水分含量"
+      ]
+    },
+    {
+      "id": "carbs",
+      "label": "糖、淀粉与结构性碳水化合物",
+      "keywords": [
+        "soluble sugar",
+        "starch",
+        "cellulose",
+        "carbohydrates",
+        "可溶性糖",
+        "淀粉",
+        "纤维素"
+      ]
+    },
+    {
+      "id": "protein",
+      "label": "蛋白质与氨基酸",
+      "keywords": [
+        "protein content",
+        "crude protein",
+        "amino acid",
+        "Kjeldahl",
+        "蛋白质",
+        "氨基酸",
+        "凯氏定氮"
+      ]
+    },
+    {
+      "id": "lipid",
+      "label": "脂质与脂肪酸",
+      "keywords": [
+        "lipid content",
+        "fatty acid",
+        "Soxhlet",
+        "crude fat",
+        "脂肪酸",
+        "粗脂肪",
+        "索氏提取"
+      ]
+    },
+    {
+      "id": "phenolic",
+      "label": "酚类、单宁及抗氧化指标",
+      "keywords": [
+        "total phenolic",
+        "tannin",
+        "DPPH",
+        "FRAP",
+        "Folin–Ciocalteu",
+        "总酚",
+        "单宁",
+        "抗氧化"
+      ]
+    },
+    {
+      "id": "minerals",
+      "label": "矿物元素",
+      "keywords": [
+        "mineral content",
+        "ICP-MS",
+        "atomic absorption",
+        "矿物元素",
+        "原子吸收"
+      ]
+    },
+    {
+      "id": "assay",
+      "label": "测定方法、仪器及条件",
+      "keywords": [
+        "HPLC",
+        "GC-MS",
+        "spectrophotometry",
+        "spectrophotometer",
+        "mass spectrometry",
+        "高效液相",
+        "色谱",
+        "分光光度",
+        "质谱"
+      ]
+    }
+  ]
+}
