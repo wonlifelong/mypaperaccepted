@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SeedLit · 文献检索</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:0 5% 60px;background:#f6f7f2;color:#173e35;font:16px/1.7 system-ui,sans-serif}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #ccd8cf}b{font: bold 29px Georgia}a{color:#126651;text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(29px,5vw,44px);margin:44px 0 0;letter-spacing:-1px}p,small{color:#566b62;margin:6px 0 18px}
+form{padding:24px;background:white;box-shadow:0 8px 35px #184c3510;border-radius:18px;border:1px solid #dae4db}
+textarea,input,select,button{font:inherit;color:inherit;padding:8px 12px;border:1px solid #cedbd3;border-radius:9px;background:white}
+textarea{display:block;width:100%;resize:vertical;margin-bottom:16px;background:#fafbf8;font-size:18px}
+input{width:92px}button{cursor:pointer}button:hover{background:#e2f0e9}button:disabled{opacity:.6}
+#go{background:#11624b;color:white;padding:10px 28px;border:0}#example{border:none;padding:3px 8px;background:transparent;text-decoration:underline}
+small{display:block;margin-top:14px}article{border-top:1px solid #d3ded6;padding:18px 0;overflow-wrap:anywhere}article a,article strong{font-size:19px;font-weight:650}article p{margin:5px 0}
+[hidden]{display:none}#status{white-space:pre-line;margin-top:25px}footer{margin-top:50px;font-size:14px;color:#60746b}
+</style>
+<header><b>❧ SeedLit</b><a href="https://github.com/wonlifelong/SeedLit">GitHub ↗</a></header>
+<main><h1>跨学科文献检索</h1>
+<p>每行一个主题，最多三行。合并多个来源，按 DOI 去重。<button id="example">填入示例</button></p>
+<form id="search">
+<textarea id="terms" required rows="3" maxlength="1200" aria-label="检索词" placeholder="输入关键词，例如 oak seed germination"></textarea>
+<div class="row"><select id="source" aria-label="数据源"><option value="all">全部来源</option><option>Crossref</option><option>Europe PMC</option></select>
+<label>起始年份 <input id="year" type="number" min="1000" max="2200" placeholder="不限"></label>
+<label>上限 <input id="limit" type="number" value="20" min="1" max="30" required></label>
+<button id="go">检索 →</button></div></form>
+<small>检索词会直接发送给所选数据库。Crossref 按书目信息检索，Europe PMC 支持布尔表达式。无需安装软件，检索需要联网。</small>
+<div id="status" role="status"></div>
+<div id="tools" hidden><button>CSV</button> <button>RIS</button> <button>BibTeX</button></div>
+<section id="results"></section></main><footer>SeedLit · 静态网页版　结果以数据库返回的元数据为准。</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC';
+let papers=[];
+$('example').onclick=()=>{$('terms').value='oak seed germination\nacorn dormancy'};
+const clean=x=>String(x??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+async function lookup(src,q,y,n){
+ const cross=src===cr;
+ const url=new URL(cross?'https://api.crossref.org/works':'https://www.ebi.ac.uk/europepmc/webservices/rest/search');
+ url.search=new URLSearchParams(cross?{'query.bibliographic':q,rows:n,...(y?{filter:'from-pub-date:'+y+'-01-01'}:{})}:{query:y?'('+q+') AND FIRST_PDATE:['+y+'-01-01 TO 2999-12-31]':q,format:'json',pageSize:n});
+ const res=await fetch(url,{signal:AbortSignal.timeout(15000),credentials:'omit'});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const data=await res.json();
+ return (cross?data.message.items:data.resultList.result).map(x=>{
+ const doi=clean(x.DOI||x.doi).toLowerCase();
+ return {title:clean(cross?x.title?.[0]:x.title),authors:cross?(x.author||[]).map(a=>[a.family,a.given].filter(Boolean).join(', ')||a.name).filter(Boolean).map(clean):clean(x.authorString).replace(/\.$/,'').split(', ').filter(Boolean),
+ year:clean(x.published?.['date-parts']?.[0]?.[0]||x.issued?.['date-parts']?.[0]?.[0]||x.pubYear),journal:clean(x['container-title']?.[0]||x.journalTitle),doi,src,
+ url:doi?'https://doi.org/'+encodeURIComponent(doi).replace(/%2F/g,'/'):cross?x.URL:'https://europepmc.org/article/'+encodeURIComponent(x.source)+'/'+encodeURIComponent(x.id)}
+ }).filter(p=>p.title&&(!y||+p.year>=+y));
+}
+function merge(groups,max){
+ const found=new Map();
+ for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const g of groups){
+ const p=g[i];if(!p)continue;
+ const key=p.doi||JSON.stringify([p.title.toLowerCase(),p.year,p.authors[0],p.url]);
+ const old=found.get(key);
+ if(old){if(!old.src.includes(p.src))old.src+=' · '+p.src}
+ else if(found.size<max)found.set(key,p);
+ }
+ return [...found.values()];
+}
+function display(p){
+ const card=document.createElement('article'),link=document.createElement(/^https:\/\//i.test(p.url)?'a':'strong');
+ link.textContent=p.title;if(link.tagName==='A'){link.href=p.url;link.target='_blank';link.rel='noopener noreferrer'}
+ card.append(link);
+ for(const line of [p.authors.join('; '),[p.year,p.journal,p.src,p.doi].filter(Boolean).join(' · ')]){
+ const el=document.createElement('p');el.textContent=line;card.append(el)}
+ $('results').append(card)
+}
+$('search').onsubmit=async e=>{
+ e.preventDefault();
+ const qs=$('terms').value.split(/\n/).map(q=>q.trim()).filter(Boolean);
+ if(!qs.length||qs.length>3){$('status').textContent='请输入 1–3 行检索词';return}
+ const max=+$('limit').value,y=$('year').value,s=$('source').value;
+ const groups=[],errors=[];
+ $('results').replaceChildren();$('tools').hidden=true;$('go').disabled=true;
+ try{
+ for(const [i,q] of qs.slice(0,max).entries()){
+ $('status').textContent='正在检索第 '+(i+1)+' 行…';
+ if(i)await new Promise(r=>setTimeout(r,1050));
+ groups.push(...await Promise.all((s==='all'?[cr,pm]:[s]).map(async src=>{
+ try{return await lookup(src,q,y,max)}catch(err){errors.push('第 '+(i+1)+' 行 '+src+' 请求失败（'+err.message+'）');return []}
+ })))}
+ papers=merge(groups,max);
+ $('status').textContent=['共 '+papers.length+' 条结果',...errors].join('\n');
+ $('tools').hidden=!papers.length;papers.forEach(display)
+ }finally{$('go').disabled=false}
+};
+function output(type,rows){
+ if(type==='CSV')return '\uFEFF'+[['标题','作者','年份','期刊','DOI','来源','链接'],...rows.map(p=>[p.title,p.authors.join('; '),p.year,p.journal,p.doi,p.src,p.url])].map(row=>row.map(x=>'"'+String(x||'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const used=new Set();
+ return rows.map(p=>{
+ if(type==='RIS')return [['TY','GEN'],['TI',p.title],...p.authors.map(a=>['AU',a]),['PY',p.year],['JO',p.journal],['DO',p.doi],['UR',p.url],['ER','']].filter(([k,v])=>v||k==='ER').map(([k,v])=>k+'  - '+v).join('\r\n');
+ let h=2166136261;for(const c of p.doi||p.title)h=Math.imul(h^c.codePointAt(0),16777619);
+ let key='seedlit'+(h>>>0).toString(16);while(used.has(key))key+='x';used.add(key);
+ const fields={title:p.title,author:p.authors.join(' and '),year:p.year,journal:p.journal,doi:p.doi,url:p.url};
+ return '@misc{'+key+',\n'+Object.entries(fields).filter(([,v])=>v).map(([k,v])=>'  '+k+' = {'+v.replace(/[{}%&#_$]/g,'\\$&')+'}').join(',\n')+'\n}'
+ }).join('\r\n\r\n')
+}
+for(const b of $('tools').children)b.onclick=()=>{
+ const type=b.textContent,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output(type,papers)],{type:'text/plain;charset=utf-8'}));a.download='SeedLit.'+({CSV:'csv',RIS:'ris',BibTeX:'bib'})[type];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+</script></html>
