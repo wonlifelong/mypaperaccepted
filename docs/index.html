@@ -18,34 +18,57 @@ small{display:block;margin-top:14px}article{border-top:1px solid #d3ded6;padding
 <main><h1>跨学科文献检索</h1>
 <p>每行一个主题，最多三行。合并多个来源，按 DOI 去重。<button id="example">填入示例</button></p>
 <form id="search">
-<textarea id="terms" required rows="3" maxlength="1200" aria-label="检索词" placeholder="输入关键词，例如 oak seed germination"></textarea>
-<div class="row"><select id="source" aria-label="数据源"><option value="all">全部来源</option><option>Crossref</option><option>Europe PMC</option></select>
+<textarea id="terms" required rows="3" maxlength="1200" aria-label="检索词" placeholder="例如：赤皮青冈 种子"></textarea>
+<div class="row"><select id="source" aria-label="数据源"><option value="all">自动选择来源</option><option>OpenAlex</option><option>Crossref</option><option>Europe PMC</option></select>
 <label>起始年份 <input id="year" type="number" min="1000" max="2200" placeholder="不限"></label>
 <label>上限 <input id="limit" type="number" value="20" min="1" max="30" required></label>
 <button id="go">检索 →</button></div></form>
-<small>检索词会直接发送给所选数据库。Crossref 按书目信息检索，Europe PMC 支持布尔表达式。无需安装软件，检索需要联网。</small>
+<small>中文默认查 OpenAlex 和 Crossref，题名须包含同一行的所有词。空格分词，换行分别查。例如“种子 萌发”也能找到“种子的萌发”。英文默认查 Crossref 和 Europe PMC。检索词会发送给所选数据库。</small>
 <div id="status" role="status"></div>
 <div id="tools" hidden><button>CSV</button> <button>RIS</button> <button>BibTeX</button></div>
 <section id="results"></section></main><footer>mypaperaccepted · 静态网页版　结果以数据库返回的元数据为准。</footer>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC';
+const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC',oa='OpenAlex';
 let papers=[];
-$('example').onclick=()=>{$('terms').value='oak seed germination\nacorn dormancy'};
+$('example').onclick=()=>{$('terms').value='赤皮青冈\n种子萌发'};
 const clean=x=>String(x??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+const chinese=q=>/\p{Script=Han}/u.test(q);
+const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[\s‐‑-]+/g,'');
+function terms(q){
+ return q.normalize('NFKC').split(/(?:\s+AND\s+|[\s,、;“”"]+)/i).map(normalize).filter(Boolean);
+}
+function relevant(title,q){
+ const words=terms(q),text=normalize(title);
+ return words.length>0&&words.every(w=>text.includes(w));
+}
 async function lookup(src,q,y,n){
- const cross=src===cr;
- const url=new URL(cross?'https://api.crossref.org/works':'https://www.ebi.ac.uk/europepmc/webservices/rest/search');
- url.search=new URLSearchParams(cross?{'query.bibliographic':q,rows:n,...(y?{filter:'from-pub-date:'+y+'-01-01'}:{})}:{query:y?'('+q+') AND FIRST_PDATE:['+y+'-01-01 TO 2999-12-31]':q,format:'json',pageSize:n});
- const res=await fetch(url,{signal:AbortSignal.timeout(15000),credentials:'omit'});
+ const cross=src===cr,alex=src===oa,zh=chinese(q);
+ const size=zh?Math.min(100,Math.max(50,n*3)):n;
+ const url=new URL(alex?'https://api.openalex.org/works':cross?'https://api.crossref.org/works':'https://www.ebi.ac.uk/europepmc/webservices/rest/search');
+ const text=zh?terms(q).join(' '):q;
+ const since=y?'from-pub-date:'+y+'-01-01':'';
+ if(alex){
+ const filters=y?['from_publication_date:'+y+'-01-01']:[];
+ if(zh)filters.push('title.search:'+text.replace(/[|:!]/g,' '));
+ url.search=new URLSearchParams({per_page:size,select:'title,doi,id,authorships,publication_year,primary_location',
+ ...(zh?{}:{search:q}),...(filters.length?{filter:filters.join(',')}:{})});
+ }else if(cross){
+ url.search=new URLSearchParams({[zh?'query.title':'query.bibliographic']:text,rows:size,...(since?{filter:since}:{})});
+ }else{
+ url.search=new URLSearchParams({query:y?'('+q+') AND FIRST_PDATE:['+y+'-01-01 TO 2999-12-31]':q,format:'json',pageSize:size});
+ }
+ const res=await fetch(url,{signal:AbortSignal.timeout(22000),credentials:'omit'});
  if(!res.ok)throw Error('HTTP '+res.status);
  const data=await res.json();
- return (cross?data.message.items:data.resultList.result).map(x=>{
- const doi=clean(x.DOI||x.doi).toLowerCase();
+ return (alex?data.results:cross?data.message.items:data.resultList.result).map(x=>{
+ const doi=clean(x.DOI||x.doi).toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//,"");
+ if(alex)return {title:clean(x.title),doi,src,authors:(x.authorships||[]).map(a=>clean(a.author?.display_name)).filter(Boolean),
+ year:clean(x.publication_year),journal:clean(x.primary_location?.source?.display_name),url:doi?'https://doi.org/'+doi:x.id};
  return {title:clean(cross?x.title?.[0]:x.title),authors:cross?(x.author||[]).map(a=>[a.family,a.given].filter(Boolean).join(', ')||a.name).filter(Boolean).map(clean):clean(x.authorString).replace(/\.$/,'').split(', ').filter(Boolean),
  year:clean(x.published?.['date-parts']?.[0]?.[0]||x.issued?.['date-parts']?.[0]?.[0]||x.pubYear),journal:clean(x['container-title']?.[0]||x.journalTitle),doi,src,
  url:doi?'https://doi.org/'+encodeURIComponent(doi).replace(/%2F/g,'/'):cross?x.URL:'https://europepmc.org/article/'+encodeURIComponent(x.source)+'/'+encodeURIComponent(x.id)}
- }).filter(p=>p.title&&(!y||+p.year>=+y));
+ }).filter(p=>p.title&&(!zh||relevant(p.title,q))&&(!y||+p.year>=+y));
 }
 function merge(groups,max){
  const found=new Map();
@@ -72,14 +95,22 @@ $('search').onsubmit=async e=>{
  if(!qs.length||qs.length>3){$('status').textContent='请输入 1–3 行检索词';return}
  const max=+$('limit').value,y=$('year').value,s=$('source').value;
  const groups=[],errors=[];
+ if(qs.some(q=>chinese(q)&&(!terms(q).length||/\b(?:OR|NOT)\b/i.test(q)))){
+ $('results').replaceChildren();$('tools').hidden=true;
+ $('status').textContent='中文题名检索请用空格表示同时包含，换行表示或，暂不支持 NOT。';return}
  $('results').replaceChildren();$('tools').hidden=true;$('go').disabled=true;
  try{
  for(const [i,q] of qs.slice(0,max).entries()){
  $('status').textContent='正在检索第 '+(i+1)+' 行…';
  if(i)await new Promise(r=>setTimeout(r,1050));
- groups.push(...await Promise.all((s==='all'?[cr,pm]:[s]).map(async src=>{
- try{return await lookup(src,q,y,max)}catch(err){errors.push('第 '+(i+1)+' 行 '+src+' 请求失败（'+err.message+'）');return []}
- })))}
+ const batches=await Promise.all((s==='all'?(chinese(q)?[oa,cr]:[cr,pm]):[s]).map(async src=>{
+ try{
+ const rows=await lookup(src,q,y,max);
+ return rows}catch(err){errors.push('第 '+(i+1)+' 行 '+src+' 请求失败（'+err.message+'）');return []}
+ }));
+ groups.push(...batches);
+ if(chinese(q)&&!batches.some(batch=>batch.length))errors.push('第 '+(i+1)+' 行未取得匹配题名。可缩短词组、用空格分词或另查英文名。');
+ }
  papers=merge(groups,max);
  $('status').textContent=['共 '+papers.length+' 条结果',...errors].join('\n');
  $('tools').hidden=!papers.length;papers.forEach(display)
