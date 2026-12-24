@@ -16,20 +16,26 @@ small{display:block;margin-top:14px}article{border-top:1px solid #d3ded6;padding
 </style>
 <header><b>❧ mypaperaccepted</b><a href="https://github.com/wonlifelong/mypaperaccepted">GitHub ↗</a></header>
 <main><h1>跨学科文献检索</h1>
-<p>每行一个主题，最多三行。合并多个来源，按 DOI 去重。<button id="example">填入示例</button></p>
+<p>每行一个主题，最多三行。合并多个来源，按 DOI 或 PMID 去重。<button id="example">填入示例</button></p>
 <form id="search">
 <textarea id="terms" required rows="3" maxlength="1200" aria-label="检索词" placeholder="例如：赤皮青冈 种子"></textarea>
-<div class="row"><select id="source" aria-label="数据源"><option value="all">自动选择来源</option><option>OpenAlex</option><option>Crossref</option><option>Europe PMC</option></select>
+<label><input id="strict" style="width:auto" type="checkbox"> 英文也仅匹配题名（普通关键词，空格表示同时包含）</label>
+<div style="height:12px"></div>
+<div class="row"><select id="source" aria-label="数据源"><option value="all">自动选择来源</option><option>PubMed</option><option>OpenAlex</option><option>Crossref</option><option>Europe PMC</option></select>
 <label>起始年份 <input id="year" type="number" min="1000" max="2200" placeholder="不限"></label>
 <label>上限 <input id="limit" type="number" value="20" min="1" max="30" required></label>
 <button id="go">检索 →</button></div></form>
-<small>中文默认查 OpenAlex 和 Crossref，题名须包含同一行的所有词。空格分词，换行分别查。例如“种子 萌发”也能找到“种子的萌发”。英文默认查 Crossref 和 Europe PMC。检索词会发送给所选数据库。</small>
+<small>中文默认查 OpenAlex 和 Crossref，题名须包含同一行的所有词。空格分词，换行分别查。例如“种子 萌发”也能找到“种子的萌发”。英文默认查 PubMed、Crossref 和 Europe PMC，普通关键词优先显示题名匹配结果。使用 PubMed 专用语法时请单选 PubMed，关闭题名限制，例如 <code>"seed germination"[Title]</code>。检索词会直接发送给所选数据库，请勿输入个人敏感信息。</small>
+<small>本站为独立检索工具，未获 NCBI 或美国政府背书。PubMed 数据来自美国国家医学图书馆（NLM）。<a href="https://www.ncbi.nlm.nih.gov/home/about/policies/" target="_blank" rel="noopener noreferrer">NCBI 版权与免责声明 ↗</a></small>
+<details><summary>数据来源、版权与使用范围</summary>
+<p>书目信息来自 <a href="https://pubmed.ncbi.nlm.nih.gov/download/">PubMed</a>、<a href="https://www.ebi.ac.uk/europepmc/webservices/rest/">Europe PMC</a>、<a href="https://www.crossref.org/">Crossref</a> 和 <a href="https://openalex.org/">OpenAlex</a>。来源以每条记录的标记为准。仅筛选本次返回的候选，结果可能不完整，请到原始记录核实。</p>
+<p>本站仅展示和导出书目信息，不提供摘要或全文下载。原文、摘要及其他受保护内容的权利归相应权利人。导出不授予转载或再分发许可，使用时请遵守各来源条款及适用版权规定。文献检索结果不能代替专业医疗建议。</p></details>
 <div id="status" role="status"></div>
 <div id="tools" hidden><button>CSV</button> <button>RIS</button> <button>BibTeX</button></div>
 <section id="results"></section></main><footer>mypaperaccepted · 静态网页版　结果以数据库返回的元数据为准。</footer>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC',oa='OpenAlex';
+const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC',oa='OpenAlex',pub='PubMed';
 let papers=[];
 $('example').onclick=()=>{$('terms').value='赤皮青冈\n种子萌发'};
 const clean=x=>String(x??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
@@ -42,9 +48,59 @@ function relevant(title,q){
  const words=terms(q),text=normalize(title);
  return words.length>0&&words.every(w=>text.includes(w));
 }
-async function lookup(src,q,y,n){
+function titleMatch(title,q){
+ if(chinese(q))return relevant(title,q);
+ const words=s=>s.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+ const tokens=new Set(words(title));
+ const wanted=words(q).filter(t=>t!=='and');
+ return wanted.length>0&&wanted.every(t=>tokens.has(t));
+}
+function selectRows(rows,q,y,strict){
+ const valid=rows.filter(p=>p.title&&(!y||+p.year>=+y));
+ if(strict||chinese(q))return valid.filter(p=>titleMatch(p.title,q));
+ if(/[\[\]()]|\b(?:AND|OR|NOT)\b/i.test(q))return valid;
+ const phrase=q.match(/^"([^"]+)"$/);
+ const rank=p=>phrase
+   ?clean(p.title).toLowerCase().includes(phrase[1].toLowerCase())
+   :titleMatch(p.title,q);
+ return valid.sort((a,b)=>Number(rank(b))-Number(rank(a)));
+}
+let nextRequest=0;
+async function ncbi(action,params){
+ const slot=Math.max(Date.now(),nextRequest);
+ nextRequest=slot+450;
+ await new Promise(resolve=>setTimeout(resolve,slot-Date.now()));
+ const query=new URLSearchParams({db:'pubmed',retmode:'json',tool:'mypaperaccepted',...params});
+ const res=await fetch('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'+action+'.fcgi?'+query,
+ {signal:AbortSignal.timeout(20000),credentials:'omit',referrerPolicy:'no-referrer'});
+ if(res.status===429){nextRequest=Math.max(nextRequest,Date.now()+3000);throw Error('访问频率受限，请稍后重试')}
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const data=await res.json();
+ if(data.error||data.esearchresult?.ERROR)throw Error('请检查 PubMed 检索式');
+ return data;
+}
+async function pubmed(q,y,size,strict){
+ const term=strict?q.split(/\s+/).filter(t=>!/^and$/i.test(t)).map(t=>t+'[Title]').join(' AND '):q;
+ const {esearchresult:r}=await ncbi('esearch',{term,sort:'relevance',retmax:size,
+ ...(y?{datetype:'pdat',mindate:y,maxdate:'3000'}:{})});
+ if(!Array.isArray(r?.idlist)||r.errorlist?.fieldsnotfound?.length||r.errorlist?.phrasesnotfound?.length||
+ r.warninglist?.quotedphrasesnotfound?.length||r.warninglist?.phrasesignored?.length)
+ throw Error('部分检索词或字段无法识别，请检查拼写和引号');
+ if(!r.idlist.length)return [];
+ const {result}=await ncbi('esummary',{id:r.idlist.join(',')});
+ return r.idlist.map(pmid=>{
+ const x=result?.[pmid];
+ if(!x||x.error)throw Error('书目返回不完整，请重试');
+ const doi=clean(x.articleids?.find(id=>id.idtype==='doi')?.value).toLowerCase();
+ return {pmid,doi,title:clean(x.title),authors:(x.authors||[]).map(a=>clean(a.name)).filter(Boolean),
+ year:clean(x.pubdate||x.epubdate).match(/\d{4}/)?.[0]||'',journal:clean(x.fulljournalname||x.source),
+ src:pub,url:'https://pubmed.ncbi.nlm.nih.gov/'+pmid+'/'};
+ });
+}
+async function lookup(src,q,y,n,strict=false){
  const cross=src===cr,alex=src===oa,zh=chinese(q);
- const size=zh?Math.min(100,Math.max(50,n*3)):n;
+ const size=zh||strict?Math.min(100,Math.max(50,n*3)):Math.min(50,n*2);
+ if(src===pub)return selectRows(await pubmed(q,y,size,strict),q,y,strict);
  const url=new URL(alex?'https://api.openalex.org/works':cross?'https://api.crossref.org/works':'https://www.ebi.ac.uk/europepmc/webservices/rest/search');
  const text=zh?terms(q).join(' '):q;
  const since=y?'from-pub-date:'+y+'-01-01':'';
@@ -54,32 +110,34 @@ async function lookup(src,q,y,n){
  url.search=new URLSearchParams({per_page:size,select:'title,doi,id,authorships,publication_year,primary_location',
  ...(zh?{}:{search:q}),...(filters.length?{filter:filters.join(',')}:{})});
  }else if(cross){
- url.search=new URLSearchParams({[zh?'query.title':'query.bibliographic']:text,rows:size,...(since?{filter:since}:{})});
+ url.search=new URLSearchParams({[zh||strict?'query.title':'query.bibliographic']:text,rows:size,...(since?{filter:since}:{})});
  }else{
  url.search=new URLSearchParams({query:y?'('+q+') AND FIRST_PDATE:['+y+'-01-01 TO 2999-12-31]':q,format:'json',pageSize:size});
  }
  const res=await fetch(url,{signal:AbortSignal.timeout(22000),credentials:'omit'});
  if(!res.ok)throw Error('HTTP '+res.status);
  const data=await res.json();
- return (alex?data.results:cross?data.message.items:data.resultList.result).map(x=>{
+ const rows=(alex?data.results:cross?data.message.items:data.resultList.result).map(x=>{
  const doi=clean(x.DOI||x.doi).toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//,"");
  if(alex)return {title:clean(x.title),doi,src,authors:(x.authorships||[]).map(a=>clean(a.author?.display_name)).filter(Boolean),
  year:clean(x.publication_year),journal:clean(x.primary_location?.source?.display_name),url:doi?'https://doi.org/'+doi:x.id};
- return {title:clean(cross?x.title?.[0]:x.title),authors:cross?(x.author||[]).map(a=>[a.family,a.given].filter(Boolean).join(', ')||a.name).filter(Boolean).map(clean):clean(x.authorString).replace(/\.$/,'').split(', ').filter(Boolean),
+ return {pmid:!cross&&x.source==='MED'?clean(x.id):'',title:clean(cross?x.title?.[0]:x.title),authors:cross?(x.author||[]).map(a=>[a.family,a.given].filter(Boolean).join(', ')||a.name).filter(Boolean).map(clean):clean(x.authorString).replace(/\.$/,'').split(', ').filter(Boolean),
  year:clean(x.published?.['date-parts']?.[0]?.[0]||x.issued?.['date-parts']?.[0]?.[0]||x.pubYear),journal:clean(x['container-title']?.[0]||x.journalTitle),doi,src,
  url:doi?'https://doi.org/'+encodeURIComponent(doi).replace(/%2F/g,'/'):cross?x.URL:'https://europepmc.org/article/'+encodeURIComponent(x.source)+'/'+encodeURIComponent(x.id)}
- }).filter(p=>p.title&&(!zh||relevant(p.title,q))&&(!y||+p.year>=+y));
+ });
+ return selectRows(rows,q,y,strict);
 }
 function merge(groups,max){
- const found=new Map();
+ const found=[];
  for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const g of groups){
  const p=g[i];if(!p)continue;
- const key=p.doi||JSON.stringify([p.title.toLowerCase(),p.year,p.authors[0],p.url]);
- const old=found.get(key);
- if(old){if(!old.src.includes(p.src))old.src+=' · '+p.src}
- else if(found.size<max)found.set(key,p);
+ const old=found.find(row=>(p.doi&&row.doi===p.doi)||(p.pmid&&row.pmid===p.pmid)||(!p.doi&&!p.pmid&&p.url&&p.url===row.url&&p.title===row.title));
+ if(old){
+ if(!old.src.split(' · ').includes(p.src))old.src+=' · '+p.src;
+ old.pmid||=p.pmid;old.doi||=p.doi;
+ }else if(found.length<max)found.push({...p});
  }
- return [...found.values()];
+ return found;
 }
 function display(p){
  const card=document.createElement('article'),link=document.createElement(/^https:\/\//i.test(p.url)?'a':'strong');
@@ -87,28 +145,35 @@ function display(p){
  card.append(link);
  for(const line of [p.authors.join('; '),[p.year,p.journal,p.src,p.doi].filter(Boolean).join(' · ')]){
  const el=document.createElement('p');el.textContent=line;card.append(el)}
+ if(/^\d+$/.test(p.pmid)){
+ const a=document.createElement('a');a.textContent='PMID '+p.pmid+' ↗';
+ a.href='https://pubmed.ncbi.nlm.nih.gov/'+p.pmid+'/';a.target='_blank';a.rel='noopener noreferrer';
+ card.append(a);
+ }
  $('results').append(card)
 }
 $('search').onsubmit=async e=>{
  e.preventDefault();
  const qs=$('terms').value.split(/\n/).map(q=>q.trim()).filter(Boolean);
+ papers=[];$('results').replaceChildren();$('tools').hidden=true;
  if(!qs.length||qs.length>3){$('status').textContent='请输入 1–3 行检索词';return}
  const max=+$('limit').value,y=$('year').value,s=$('source').value;
- const groups=[],errors=[];
+ const groups=[],errors=[],strict=$('strict').checked;
+ if(strict&&qs.some(q=>!chinese(q)&&(/[\[\]"()]|\b(?:OR|NOT)\b/i.test(q)||!titleMatch(q,q)))){
+ $('status').textContent='英文题名限制只支持普通关键词。使用高级语法时请关闭该选项。';return}
+
  if(qs.some(q=>chinese(q)&&(!terms(q).length||/\b(?:OR|NOT)\b/i.test(q)))){
- $('results').replaceChildren();$('tools').hidden=true;
  $('status').textContent='中文题名检索请用空格表示同时包含，换行表示或，暂不支持 NOT。';return}
- $('results').replaceChildren();$('tools').hidden=true;$('go').disabled=true;
+ $('go').disabled=true;
  try{
  for(const [i,q] of qs.slice(0,max).entries()){
  $('status').textContent='正在检索第 '+(i+1)+' 行…';
  if(i)await new Promise(r=>setTimeout(r,1050));
- const batches=await Promise.all((s==='all'?(chinese(q)?[oa,cr]:[cr,pm]):[s]).map(async src=>{
+ const batches=await Promise.all((s==='all'?(chinese(q)?[oa,cr]:[pub,cr,pm]):[s]).map(async src=>{
  try{
- const rows=await lookup(src,q,y,max);
- return rows}catch(err){errors.push('第 '+(i+1)+' 行 '+src+' 请求失败（'+err.message+'）');return []}
+ return await lookup(src,q,y,max,strict)}catch(err){errors.push('第 '+(i+1)+' 行 '+src+' 请求失败（'+err.message+'）');return []}
  }));
- groups.push(...batches);
+ groups.push(selectRows(merge(batches,batches.flat().length),q,y,strict).slice(0,max));
  if(chinese(q)&&!batches.some(batch=>batch.length))errors.push('第 '+(i+1)+' 行未取得匹配题名。可缩短词组、用空格分词或另查英文名。');
  }
  papers=merge(groups,max);
@@ -117,13 +182,13 @@ $('search').onsubmit=async e=>{
  }finally{$('go').disabled=false}
 };
 function output(type,rows){
- if(type==='CSV')return '\uFEFF'+[['标题','作者','年份','期刊','DOI','来源','链接'],...rows.map(p=>[p.title,p.authors.join('; '),p.year,p.journal,p.doi,p.src,p.url])].map(row=>row.map(x=>'"'+String(x||'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ if(type==='CSV')return '\uFEFF'+[['标题','作者','年份','期刊','DOI','PMID','来源','链接'],...rows.map(p=>[p.title,p.authors.join('; '),p.year,p.journal,p.doi,p.pmid,p.src,p.url])].map(row=>row.map(x=>'"'+String(x||'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const used=new Set();
  return rows.map(p=>{
- if(type==='RIS')return [['TY','GEN'],['TI',p.title],...p.authors.map(a=>['AU',a]),['PY',p.year],['JO',p.journal],['DO',p.doi],['UR',p.url],['ER','']].filter(([k,v])=>v||k==='ER').map(([k,v])=>k+'  - '+v).join('\r\n');
+ if(type==='RIS')return [['TY','GEN'],['TI',p.title],...p.authors.map(a=>['AU',a]),['PY',p.year],['JO',p.journal],['DO',p.doi],['AN',p.pmid],['UR',p.url],['ER','']].filter(([k,v])=>v||k==='ER').map(([k,v])=>k+'  - '+v).join('\r\n');
  let h=2166136261;for(const c of p.doi||p.title)h=Math.imul(h^c.codePointAt(0),16777619);
  let key='seedlit'+(h>>>0).toString(16);while(used.has(key))key+='x';used.add(key);
- const fields={title:p.title,author:p.authors.join(' and '),year:p.year,journal:p.journal,doi:p.doi,url:p.url};
+ const fields={title:p.title,author:p.authors.join(' and '),year:p.year,journal:p.journal,doi:p.doi,pmid:p.pmid,url:p.url};
  return '@misc{'+key+',\n'+Object.entries(fields).filter(([,v])=>v).map(([k,v])=>'  '+k+' = {'+v.replace(/[{}%&#_$]/g,'\\$&')+'}').join(',\n')+'\n}'
  }).join('\r\n\r\n')
 }
