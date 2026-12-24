@@ -79,8 +79,16 @@ def show_results(papers, report, oa_only):
 
 
 st.title("SeedLit")
+def keep_selection():
+    state = st.session_state
+    if state["page"] is None:
+        state["page"] = state.get("last_page", "文献检索")
+    else:
+        state["last_page"] = state["page"]
+
+
 nav = st.segmented_control("页面", ["文献检索", "关于、版权与教程"], default="文献检索",
-                          selection_mode="single", label_visibility="collapsed")
+                          key="page", on_change=keep_selection, selection_mode="single", label_visibility="collapsed")
 if nav == "关于、版权与教程":
     st.markdown((ROOT / "docs" / "关于SeedLit.md").read_text(encoding="utf-8"))
 else:
@@ -110,7 +118,7 @@ else:
         kind = c.selectbox("文献类型", ["", *TYPES], format_func=lambda k: TYPES.get(k, "不限"))
         limit = d.number_input("结果数上限", 1, MAX_RESULTS, value=20)
         submitted = st.form_submit_button("检索", type="primary")
-    st.caption("支持双引号短语及大写 AND、OR、NOT。OA 按单篇文献判断，具体权限见来源页。")
+    st.caption("支持双引号短语及 AND、OR、NOT（不区分大小写）。OA 按单篇文献判断，具体权限见来源页。")
     if submitted:
         if time.monotonic() < st.session_state.get("search_after", 0):
             st.info("请等待几秒后再发起检索。")

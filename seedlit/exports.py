@@ -1,9 +1,14 @@
-"""Portable bibliographies and evidence-aware Excel workbooks."""
+"""Portable bibliographies."""
 import csv
+import hashlib
 import io
-from itertools import chain
+import re
 
-SHEETS = ("1_文献总表", "2_内生菌分离方法对照表", "3_内含物测定指标对照表", "4_待人工核实文献表")
+from text_unidecode import unidecode
+
+from .model import doi_key
+from .query import norm
+
 META = ("序号", "相关性", "标题", "年份", "期刊", "作者", "研究物种", "DOI", "核验状态", "全文状态", "来源", "真实链接", "分级依据", "备注", "摘要")
 
 
@@ -58,7 +63,23 @@ def _tex(value):
     return "".join(mapping.get(ch, ch) for ch in _risline(value))
 
 
+def _citation_key(p):
+    author = (p["authors"] or [""])[0].strip()
+    if "," in author:
+        surname = author.split(",", 1)[0]
+    elif re.fullmatch(r"[一-鿿]+", author):
+        surname = author[0]
+    else:
+        surname = (author.split() or [""])[-1]
+    prefix = re.sub("[^a-z]", "", unidecode(surname).lower()) or "anon"
+    year = str(p["year"])
+    identity = doi_key(p["doi"]) or norm(p["doi"]) or norm(p["title"])
+    digest = hashlib.sha256(identity.encode()).hexdigest()[:6]
+    return prefix + (year if re.fullmatch("[0-9]{4}", year) else "nd") + digest
+
+
 def make_bib(papers):
+    counts = {}
     blocks = []
     for p in papers:
         kind = BIB_TYPES.get(p["type"], "misc")
@@ -67,89 +88,12 @@ def make_bib(papers):
                   periodical: p["journal"], "doi": p["doi"], "url": p["url"], "abstract": p["abstract"],
                   "keywords": ", ".join(p["keywords"])}
         body = ",\n".join("  " + k + " = {" + _tex(v) + "}" for k, v in fields.items() if _risline(v))
-        blocks.append(f"@{kind}{{seedlit{p['id']},\n{body}\n}}")
+        base = _citation_key(p)
+        counts[base] = count = counts.get(base, 0) + 1
+        key = base if count == 1 else f"{base}_{count}"
+        blocks.append(f"@{kind}{{{key},\n{body}\n}}")
     return ("\n\n".join(blocks) + ("\n" if blocks else "")).encode("utf-8")
 
 
-def _sheet(wb, name, headers, rows, widths):
-    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
-
-    ws = wb.create_sheet(name)
-    for idx, values in enumerate(chain([headers], rows), 1):
-        for col, value in enumerate(values, 1):
-            if isinstance(value, str):
-                value = ILLEGAL_CHARACTERS_RE.sub("", value)[:32767]
-            c = ws.cell(idx, col, value)
-            if isinstance(value, str):
-                c.data_type = "s"
-            if idx == 1:
-                c.fill = PatternFill("solid", fgColor="154654")
-                c.font = Font(color="FFFFFF", bold=True)
-            c.alignment = Alignment(vertical="top", wrap_text=True)
-    ws.freeze_panes = "C2"
-    ws.auto_filter.ref = ws.dimensions
-    for i, width in enumerate(widths, 1):
-        ws.column_dimensions[get_column_letter(i)].width = width
-    return ws
-
-
 def make_excel(papers, store, profile):
-    from openpyxl import Workbook
-    from openpyxl.styles import Font
-
-    from .evidence import basis_and_pages, field_value
-
-    wb = Workbook()
-    wb.remove(wb.active)
-    widths = [10, 16, 56, 10, 26, 33, 25, 29, 24, 16, 30, 42, 36, 32, 60]
-    main = _sheet(wb, SHEETS[0], META, (row(p) for p in papers), widths)
-    for idx, p in enumerate(papers, 2):
-        if p["url"]:
-            main.cell(idx, 3).hyperlink = p["url"]
-            main.cell(idx, 3).font = Font(color="125E9D", underline="single")
-    values = {}
-    for p in papers:
-        fulltext = store.get_fulltext(p["id"], include_pdf=False) if p["filename"] else None
-        basis, _ = basis_and_pages(fulltext, p["abstract"])
-        values[p["id"]] = (basis, store.fields(p["id"], profile["name"]))
-
-    for name, fields in zip(SHEETS[1:3], (profile["methods"], profile["composition"])):
-        heads = ["序号", "标题", "DOI", "来源材料"]
-        field_widths = [11, 54, 29, 16]
-        for f in fields:
-            heads += [f["label"], f["label"] + " · 审核", f["label"] + " · 页码",
-                      f["label"] + " · 原句", f["label"] + " · 上下文"]
-            field_widths += [34, 23, 18, 52, 58]
-
-        def records():
-            for p in papers:
-                basis, stored = values[p["id"]]
-                out = [p["id"], p["title"], p["doi"], "PDF" if basis.startswith("pdf:") else ("摘要" if p["abstract"] else "无")]
-                for f in fields:
-                    val, status, evidence = field_value(stored.get(f["id"]), basis)
-                    e = evidence or {}
-                    page = (e.get("page") or "摘要（无页码）") if e else ""
-                    out.extend((val, status, page, e.get("quote", ""), e.get("context", "")))
-                yield out
-
-        _sheet(wb, name, heads, records(), field_widths)
-    all_fields = profile["methods"] + profile["composition"]
-    def pending():
-        for p in papers:
-            basis, stored = values[p["id"]]
-            reason = []
-            if p["status"] != "DOI及元数据已核验":
-                reason.append(p["status"])
-            if p["grade"] == "待人工审核":
-                reason.append("相关性待审核")
-            if any(field_value(stored.get(f["id"]), basis)[0] == "未确认" for f in all_fields):
-                reason.append("存在未确认的提取字段")
-            if reason:
-                yield (*row(p), "；".join(reason), "、".join(p["conflicts"]), p.get("lookup_note", ""))
-    _sheet(wb, SHEETS[3], (*META, "待核实事项", "冲突字段", "核验详情"), pending(), widths + [36, 26, 44])
-    out = io.BytesIO()
-    wb.save(out)
-    return out.getvalue()
-
+    raise NotImplementedError("公用版不包含本地证据工作台，请使用 CSV、RIS 或 BibTeX 导出。")

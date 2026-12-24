@@ -1,3 +1,4 @@
 streamlit>=1.67,<2
 httpx>=0.28,<1
 python-dotenv>=1,<2
+text-unidecode==1.3

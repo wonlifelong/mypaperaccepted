@@ -95,7 +95,7 @@ class Store:
 
     def ingest(self, records, cap=None, retained=()):
         """Admit up to cap distinct IDs; keep merging observations of admitted IDs."""
-        selected, added, retained = [], [], set(retained)
+        selected, added, admitted = [], [], set(retained)
         with self.connect() as c:
             c.execute("BEGIN IMMEDIATE")
             for p in records:
@@ -111,7 +111,7 @@ class Store:
                     if len(candidates) == 1 and (not doi or not candidates[0]["doi"]):
                         row = candidates[0]
                 pid = row[0] if row else None
-                if cap is not None and len(retained | set(selected)) >= cap and pid not in retained and pid not in selected:
+                if cap is not None and len(admitted) >= cap and pid not in admitted:
                     continue
                 if obs and exact and obs[0] != exact[0]:
                     other = c.execute("SELECT doi FROM papers WHERE id=?", (obs[0],)).fetchone()[0]
@@ -124,12 +124,14 @@ class Store:
                         continue
                     # Preserve user-owned state and migrate source rows into the canonical DOI record.
                     self._combine(c, exact[0], obs[0])
+                    admitted.discard(obs[0])
                     pid = exact[0]
                     selected = list(dict.fromkeys(pid if i == obs[0] else i for i in selected))
                     added = list(dict.fromkeys(pid if i == obs[0] else i for i in added))
                 if pid is None:
                     pid = c.execute("INSERT INTO papers(doi,fingerprint) VALUES(?,?)", (doi, fp)).lastrowid
                     added.append(pid)
+                admitted.add(pid)
                 saved = p
                 prior = c.execute("SELECT payload FROM observations WHERE source=? AND source_id=?", src).fetchone()
                 if prior:

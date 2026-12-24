@@ -154,6 +154,17 @@ def retry_delay(value, attempt):
     return 2**attempt
 
 
+def _check_destination(request):
+    # httpx forwards custom headers such as x-api-key across origins.
+    if request.url.scheme != "https" or request.url.port is not None or request.url.host not in API_HOSTS:
+        raise APIError("已拒绝不受信任的 API 重定向。")
+    if request.url.host != httpx.URL(BASE["Semantic Scholar"]).host:
+        request.headers.pop("x-api-key", None)
+
+
+API_HOSTS = {httpx.URL(url).host for url in BASE.values()}
+
+
 class API:
     def __init__(self, settings):
         self.config = settings
@@ -165,7 +176,8 @@ class API:
         agent = "SeedLit/1.0"
         if self.email:
             agent += f" (mailto:{self.email})"
-        self.client = httpx.Client(timeout=self.timeout, headers={"User-Agent": agent, "Accept": "application/json"})
+        self.client = httpx.Client(timeout=self.timeout, event_hooks={"request": [_check_destination]},
+                                   headers={"User-Agent": agent, "Accept": "application/json"})
 
     def __enter__(self):
         return self
@@ -185,17 +197,18 @@ class API:
         gap = {"Crossref": 1.05, "Semantic Scholar": 1.2, "OpenAlex": 0.15, "Europe PMC": 0.25}[source]
         for attempt in range(self.retries + 1):
             try:
-                # Serialize per provider across sessions and include retries in throttling.
                 with _LOCKS[source]:
-                    time.sleep(max(0, _READY[source] - time.monotonic()))
-                    _READY[source] = time.monotonic() + gap
-                    res = self.client.get(url, params=params, headers=headers, follow_redirects=False)
-                    if res.status_code == 429 or 500 <= res.status_code < 600:
-                        wait = retry_delay(res.headers.get("Retry-After"), attempt)
+                    slot = max(time.monotonic(), _READY[source])
+                    _READY[source] = slot + gap
+                time.sleep(max(0, slot - time.monotonic()))
+                res = self.client.get(url, params=params, headers=headers, follow_redirects=True)
+                if res.status_code == 429 or 500 <= res.status_code < 600:
+                    wait = retry_delay(res.headers.get("Retry-After"), attempt)
+                    with _LOCKS[source]:
                         _READY[source] = max(_READY[source], time.monotonic() + min(wait, 300))
-                        if attempt < self.retries and wait <= 60:
-                            continue
-            except (httpx.TransportError, UnicodeError) as e:
+                    if attempt < self.retries and wait <= 60:
+                        continue
+            except (httpx.RequestError, httpx.InvalidURL, UnicodeError) as e:
                 if attempt < self.retries:
                     time.sleep(2**attempt)
                     continue
@@ -247,7 +260,8 @@ class API:
                         if kind and kind != p["type"]:
                             continue
                         if (source == "Crossref" or node[0] != "plain") and not matches(
-                            node, [p["title"], p["abstract"], *p["keywords"]]
+                            node, [p["title"], p["abstract"], *p["keywords"]],
+                            incomplete=source in {"OpenAlex", "Crossref"} and not p["abstract"]
                         ):
                             continue
                         stat["matched"] += 1
@@ -275,8 +289,11 @@ class API:
                     f.append(f"from_publication_date:{start}-01-01")
                 if end:
                     f.append(f"to_publication_date:{end}-12-31")
-                if types and kind in {"article", "book", "thesis", "preprint"}:
+                if kind == "conference":
+                    f.append("type_crossref:proceedings-article")
+                elif types:
                     f.append("type:" + "|".join(types))
+                # Exact search also covers full text unavailable for local matching.
                 options = {"search.exact" if strict else "search": q, "per-page": size, "cursor": cursor}
                 if f:
                     options["filter"] = ",".join(f)

@@ -41,10 +41,18 @@ def run_search(store, config, criteria, progress=None, rerun_of=None):
     total = len(sources) * len(effective)
     completed = 0
     with API(config) as api, ThreadPoolExecutor(max_workers=len(sources)) as pool:
-        for raw, query in zip(criteria["queries"], effective):
+        for index, (raw, query) in enumerate(zip(criteria["queries"], effective)):
+            remaining = criteria["limit"] - len(report["ids"])
+            if not remaining:
+                if progress:
+                    progress(1.0, raw, sources[-1])
+                break
+            lines = len(effective) - index
+            quota = (remaining + lines - 1) // lines
+            take = min(quota, criteria.get("scan_limit", quota))
             node = parse(query)
             jobs = {s: pool.submit(api.fetch, s, node, criteria["start"], criteria["end"],
-                                   criteria["kind"], criteria.get("scan_limit", criteria["limit"]),
+                                   criteria["kind"], take,
                                    criteria.get("oa_only", False)) for s in sources}
             pulled = {}
             rows = []
@@ -58,7 +66,7 @@ def run_search(store, config, criteria, progress=None, rerun_of=None):
                 completed += 1
                 if progress:
                     progress(completed / total, raw, source)
-            ids, new = store.ingest(interleave(list(pulled.values())), cap=criteria["limit"], retained=report["ids"])
+            ids, new = store.ingest(interleave(list(pulled.values())), cap=len(report["ids"]) + quota, retained=report["ids"])
             report["queries"].append({"raw": raw, "query": query, "sources": rows, "ids": ids, "new_ids": new})
             report["ids"] = list(dict.fromkeys(report["ids"] + ids))
             report["new_ids"] = list(dict.fromkeys(report["new_ids"] + new))

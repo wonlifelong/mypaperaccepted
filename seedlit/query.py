@@ -11,13 +11,16 @@ def norm(text):
 
 
 def contains(text, term):
-    word = norm(term)
+    def comparable(value):
+        return re.sub(r"[ ‐‑-]+", " ", norm(value)).strip()
+
+    word = comparable(term)
     if not word:
         return False
     # Latin words need boundaries; CJK phrases may occur without spaces.
     prefix = r"(?<![a-z0-9])" if word[0].isascii() and word[0].isalnum() else ""
     suffix = r"(?![a-z0-9])" if word[-1].isascii() and word[-1].isalnum() else ""
-    return bool(re.search(prefix + re.escape(word) + suffix, norm(text)))
+    return bool(re.search(prefix + re.escape(word) + suffix, comparable(text)))
 
 
 def tokenize(query):
@@ -25,7 +28,7 @@ def tokenize(query):
     tokens = TOKENS.findall(query)
     if not tokens or len(tokens) > 100 or len(query) > 1500 or TOKENS.sub("", query).strip():
         raise ValueError("检索式为空、过长或含有未闭合的引号。")
-    return tokens
+    return [t.upper() if t.upper() in OPS else t for t in tokens]
 
 
 def parse(query):
@@ -108,16 +111,19 @@ def crossref_branches(node, neg=False):
     return [[]] if neg else [[a[0]]]
 
 
-def matches(node, fields):
+def matches(node, fields, *, incomplete=False, negated=False):
+    """Allow missing positive evidence, but keep visible exclusions binding."""
     op, *a = node
     if op == "plain":
         return True
     if op == "NOT":
-        return not matches(a[0], fields)
+        return not matches(a[0], fields, incomplete=incomplete, negated=not negated)
     if op == "AND":
-        return all(matches(n, fields) for n in a)
+        return all(matches(n, fields, incomplete=incomplete, negated=negated) for n in a)
     if op == "OR":
-        return any(matches(n, fields) for n in a)
+        return any(matches(n, fields, incomplete=incomplete, negated=negated) for n in a)
+    if incomplete and not negated:
+        return True
     return any(contains(field, a[0]) for field in fields)
 
 
