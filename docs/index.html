@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SeedLit · 文献检索</title>
+<title>mypaperaccepted · 文献检索</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:960px;padding:0 5% 60px;background:#f6f7f2;color:#173e35;font:16px/1.7 system-ui,sans-serif}
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
@@ -14,7 +14,7 @@ input{width:92px}button{cursor:pointer}button:hover{background:#e2f0e9}button:di
 small{display:block;margin-top:14px}article{border-top:1px solid #d3ded6;padding:18px 0;overflow-wrap:anywhere}article a,article strong{font-size:19px;font-weight:650}article p{margin:5px 0}
 [hidden]{display:none}#status{white-space:pre-line;margin-top:25px}footer{margin-top:50px;font-size:14px;color:#60746b}
 </style>
-<header><b>❧ SeedLit</b><a href="https://github.com/wonlifelong/SeedLit">GitHub ↗</a></header>
+<header><b>❧ mypaperaccepted</b><a href="https://github.com/wonlifelong/SeedLit">GitHub ↗</a></header>
 <main><h1>跨学科文献检索</h1>
 <p>每行一个主题，最多三行。合并多个来源，按 DOI 去重。<button id="example">填入示例</button></p>
 <form id="search">
@@ -26,7 +26,7 @@ small{display:block;margin-top:14px}article{border-top:1px solid #d3ded6;padding
 <small>检索词会直接发送给所选数据库。Crossref 按书目信息检索，Europe PMC 支持布尔表达式。无需安装软件，检索需要联网。</small>
 <div id="status" role="status"></div>
 <div id="tools" hidden><button>CSV</button> <button>RIS</button> <button>BibTeX</button></div>
-<section id="results"></section></main><footer>SeedLit · 静态网页版　结果以数据库返回的元数据为准。</footer>
+<section id="results"></section></main><footer>mypaperaccepted · 静态网页版　结果以数据库返回的元数据为准。</footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC';
@@ -97,6 +97,6 @@ function output(type,rows){
  }).join('\r\n\r\n')
 }
 for(const b of $('tools').children)b.onclick=()=>{
- const type=b.textContent,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output(type,papers)],{type:'text/plain;charset=utf-8'}));a.download='SeedLit.'+({CSV:'csv',RIS:'ris',BibTeX:'bib'})[type];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ const type=b.textContent,a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output(type,papers)],{type:'text/plain;charset=utf-8'}));a.download='mypaperaccepted.'+({CSV:'csv',RIS:'ris',BibTeX:'bib'})[type];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 };
 </script></html>
