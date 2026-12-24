@@ -13,32 +13,44 @@ input{width:92px}button{cursor:pointer}button:hover{background:#e2f0e9}button:di
 #go{background:#11624b;color:white;padding:10px 28px;border:0}#example{border:none;padding:3px 8px;background:transparent;text-decoration:underline}
 small{display:block;margin-top:14px}article{border-top:1px solid #d3ded6;padding:18px 0;overflow-wrap:anywhere}article a,article strong{font-size:19px;font-weight:650}article p{margin:5px 0}
 [hidden]{display:none}#status{white-space:pre-line;margin-top:25px}footer{margin-top:50px;font-size:14px;color:#60746b}
+#preview{white-space:pre-line;overflow-wrap:anywhere;color:#32624f;margin:8px 0}
+#translation{width:100%;font-size:15px} input[type=checkbox]{width:auto;accent-color:#11624b}
+#status{overflow-wrap:anywhere}article small{color:#11624b;margin:8px 0}#tools{margin:15px 0}
 </style>
 <header><b>❧ mypaperaccepted</b><a href="https://github.com/wonlifelong/mypaperaccepted">GitHub ↗</a></header>
 <main><h1>跨学科文献检索</h1>
 <p>每行一个主题，最多三行。合并多个来源，按 DOI 或 PMID 去重。<button id="example">填入示例</button></p>
 <form id="search">
 <textarea id="terms" required rows="3" maxlength="1200" aria-label="检索词" placeholder="例如：赤皮青冈 种子"></textarea>
+<div id="language" hidden>
+<label><input id="bilingual" type="checkbox" checked> 同时检索英文题名</label>
+<label><input id="exact" type="checkbox"> 中文仅匹配连续短语</label>
+<div id="preview"></div>
+<label id="edit">英文关键词（每行对应一个中文主题，留空跳过）
+<textarea id="translation" rows="2" maxlength="600" placeholder="未收录的术语可手动填写英文"></textarea></label>
+</div>
 <label><input id="strict" style="width:auto" type="checkbox"> 英文也仅匹配题名（普通关键词，空格表示同时包含）</label>
 <div style="height:12px"></div>
 <div class="row"><select id="source" aria-label="数据源"><option value="all">自动选择来源</option><option>PubMed</option><option>OpenAlex</option><option>Crossref</option><option>Europe PMC</option></select>
 <label>起始年份 <input id="year" type="number" min="1000" max="2200" placeholder="不限"></label>
-<label>上限 <input id="limit" type="number" value="20" min="1" max="30" required></label>
+<label>截止年份 <input id="end" type="number" min="1000" max="2200" placeholder="不限"></label>
+<select id="kind" aria-label="文献类型"><option value="">全部文献类型</option><option value="journal">期刊文章</option><option value="review">综述</option><option value="preprint">预印本</option><option value="conference">会议论文</option><option value="book">图书或章节</option></select>
+<label>每页 <input id="limit" type="number" value="20" min="1" max="30" required></label>
 <button id="go">检索 →</button></div></form>
-<small>中文默认查 OpenAlex 和 Crossref，题名须包含同一行的所有词。空格分词，换行分别查。例如“种子 萌发”也能找到“种子的萌发”。英文默认查 PubMed、Crossref 和 Europe PMC，普通关键词优先显示题名匹配结果。使用 PubMed 专用语法时请单选 PubMed，关闭题名限制，例如 <code>"seed germination"[Title]</code>。检索词会直接发送给所选数据库，请勿输入个人敏感信息。</small>
+<small>中文默认查 OpenAlex 和 Crossref，分词后要求题名包含全部关键词。启用联合检索时，按可编辑词表查询 PubMed 和 Europe PMC 英文题名。切换单一来源只查询该库。英文默认查 PubMed、Crossref 和 Europe PMC，普通关键词优先显示题名匹配结果。使用 PubMed 专用语法时请单选 PubMed，关闭题名限制，例如 <code>"seed germination"[Title]</code>。检索词会直接发送给所选数据库，请勿输入个人敏感信息。</small>
 <small>本站为独立检索工具，未获 NCBI 或美国政府背书。PubMed 数据来自美国国家医学图书馆（NLM）。<a href="https://www.ncbi.nlm.nih.gov/home/about/policies/" target="_blank" rel="noopener noreferrer">NCBI 版权与免责声明 ↗</a></small>
 <details><summary>数据来源、版权与使用范围</summary>
 <p>书目信息来自 <a href="https://pubmed.ncbi.nlm.nih.gov/download/">PubMed</a>、<a href="https://www.ebi.ac.uk/europepmc/webservices/rest/">Europe PMC</a>、<a href="https://www.crossref.org/">Crossref</a> 和 <a href="https://openalex.org/">OpenAlex</a>。来源以每条记录的标记为准。仅筛选本次返回的候选，结果可能不完整，请到原始记录核实。</p>
-<p>本站仅展示和导出书目信息，不提供摘要或全文下载。原文、摘要及其他受保护内容的权利归相应权利人。导出不授予转载或再分发许可，使用时请遵守各来源条款及适用版权规定。文献检索结果不能代替专业医疗建议。</p></details>
+<p>类型筛选依赖来源返回的标签，缺失标签的记录可能被排除。每页数量控制首次显示条数，点“显示更多候选”可展开已取回的结果。导出包含当前已显示的记录。成功请求在本页内存缓存 10 分钟。本站仅展示和导出书目信息，不提供摘要或全文下载。原文、摘要及其他受保护内容的权利归相应权利人。导出不授予转载或再分发许可，使用时请遵守各来源条款及适用版权规定。文献检索结果不能代替专业医疗建议。</p></details>
 <div id="status" role="status"></div>
 <div id="tools" hidden><button>CSV</button> <button>RIS</button> <button>BibTeX</button></div>
-<section id="results"></section></main><footer>mypaperaccepted · 静态网页版　结果以数据库返回的元数据为准。</footer>
+<section id="results"></section><button hidden id="more">显示更多候选</button></main><footer>mypaperaccepted · 静态网页版　结果以数据库返回的元数据为准。</footer>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), cr='Crossref', pm='Europe PMC',oa='OpenAlex',pub='PubMed';
 let papers=[];
-$('example').onclick=()=>{$('terms').value='赤皮青冈\n种子萌发'};
-const clean=x=>String(x??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+$('example').onclick=()=>{$('terms').value='赤皮青冈\n种子萌发';preview()};
+const clean=x=>String(x??'').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 const chinese=q=>/\p{Script=Han}/u.test(q);
 const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[\s‐‑-]+/g,'');
 function terms(q){
@@ -48,41 +60,136 @@ function relevant(title,q){
  const words=terms(q),text=normalize(title);
  return words.length>0&&words.every(w=>text.includes(w));
 }
+// Longest dictionary match protects species and technical terms. Unknown spans
+// are segmented locally and never silently dropped from an English expansion.
+const lexicon={
+ 赤皮青冈:'Quercus gilva',种子:'seed',萌发:'germination',发芽:'germination',休眠:'dormancy',
+ 活力:'vigor',内生菌:'endophyte',内生真菌:'endophytic fungi',内生细菌:'endophytic bacteria',
+ 植物:'plant',微生物:'microbial',群落:'community',多样性:'diversity',遗传:'genetic',
+ 土壤:'soil',根际:'rhizosphere',真菌:'fungi',细菌:'bacteria',橡子:'acorn',幼苗:'seedling',
+ 水稻:'rice',玉米:'maize',小麦:'wheat',拟南芥:'Arabidopsis',大豆:'soybean',油茶:'Camellia oleifera',
+ 干旱:'drought',胁迫:'stress',抗氧化:'antioxidant',发育:'development',生长:'growth',
+ 全基因组关联分析:'genome wide association',基因组:'genome',基因:'gene',表达:'expression',
+ 气候变化:'climate change',森林:'forest',碳储量:'carbon stock',遥感:'remote sensing',
+ 深度学习:'deep learning',机器学习:'machine learning',人工智能:'artificial intelligence',
+ 糖尿病:'diabetes',高血压:'hypertension',乳腺癌:'breast cancer',肺癌:'lung cancer',
+ 肠道菌群:'gut microbiota',抑郁症:'depression',阿尔茨海默病:'Alzheimer disease'
+};
+const dictionary=Object.keys(lexicon).sort((a,b)=>b.length-a.length);
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'word'}):null;
+function segment(q){
+ const out=[];
+ for(const part of q.normalize('NFKC').match(/\p{Script=Han}+|[\p{L}\p{N}]+/gu)||[]){
+  if(!chinese(part)){if(!/^and$/i.test(part))out.push(part);continue}
+  let start=0,i=0;
+  function flush(){
+   const span=part.slice(start,i);
+   if(span)out.push(...(segmenter?Array.from(segmenter.segment(span),x=>x.segment):[span]));
+  }
+  while(i<part.length){
+   const hit=dictionary.find(t=>part.startsWith(t,i));
+   if(!hit){i++;continue}
+   flush();out.push(hit);i+=hit.length;start=i;
+  }
+  flush();
+ }
+ const kept=out.filter(w=>!['的','与','和','及','对','中','在','了'].includes(w));
+ return [...new Set(kept.length?kept:out)];
+}
+function translate(q){
+ const tokens=segment(q);
+ if(tokens.some(w=>chinese(w)&&!lexicon[w]))return '';
+ return tokens.map(w=>Object.hasOwn(lexicon,w)?lexicon[w]:w).join(' ');
+}
+const lines=()=>$('terms').value.split(/\n/).map(q=>q.trim()).filter(Boolean);
+function preview(reset=true){
+ const topics=lines().filter(chinese);
+ $('language').hidden=!topics.length;
+ $('edit').hidden=!$('bilingual').checked;
+ $('preview').textContent=topics.map((q,i)=>(i+1)+' · '+($('exact').checked?q:segment(q).join(' / '))).join('\n');
+ if(reset)$('translation').value=topics.map(translate).join('\n');
+}
+$('terms').oninput=()=>preview();
+$('exact').onchange=$('bilingual').onchange=()=>preview(false);
+const tokens=s=>s.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
 function titleMatch(title,q){
  if(chinese(q))return relevant(title,q);
- const words=s=>s.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
- const tokens=new Set(words(title));
- const wanted=words(q).filter(t=>t!=='and');
- return wanted.length>0&&wanted.every(t=>tokens.has(t));
+ const words=new Set(tokens(title));
+ // Handle common inflections without treating arbitrary prefixes as hits.
+ for(const word of words){
+  const singular={seeds:'seed',seedlings:'seedling',acorns:'acorn',plants:'plant',endophytes:'endophyte',genes:'gene',forests:'forest'}[word];
+  if(typeof singular==='string')words.add(singular);
+ }
+ const wanted=tokens(q).filter(t=>t!=='and');
+ return wanted.length>0&&wanted.every(t=>words.has(t));
+}
+function score(title,q){
+ if(/[\[\]()]|\b(?:OR|NOT)\b/i.test(q))return 0;
+ const zh=chinese(q);
+ const key=zh?normalize(q):tokens(q).join(' ');
+ const text=zh?normalize(title):tokens(title).join(' ');
+ if(!key)return 0;
+ if(text===key)return 100;
+ if(zh?text.includes(key):(' '+text+' ').includes(' '+key+' '))return 90;
+ return titleMatch(title,q)?75:0;
 }
 function selectRows(rows,q,y,strict){
  const valid=rows.filter(p=>p.title&&(!y||+p.year>=+y));
- if(strict||chinese(q))return valid.filter(p=>titleMatch(p.title,q));
- if(/[\[\]()]|\b(?:AND|OR|NOT)\b/i.test(q))return valid;
- const phrase=q.match(/^"([^"]+)"$/);
- const rank=p=>phrase
-   ?clean(p.title).toLowerCase().includes(phrase[1].toLowerCase())
-   :titleMatch(p.title,q);
- return valid.sort((a,b)=>Number(rank(b))-Number(rank(a)));
+ return valid.filter(p=>!(strict||chinese(q))||titleMatch(p.title,q))
+  .sort((a,b)=>score(b.title,q)-score(a.title,q));
 }
-let nextRequest=0;
+
+// Queue requests per provider. Cache only completed lookups in this tab.
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,Math.max(0,ms)));
+const active=new Map();
+const queues=new Map(),cooldown=new Map(),ready=new Map(),cache=new Map();
+function retryDelay(res,body){
+ const raw=res.headers?.get('Retry-After')||body?.retryAfter;
+ if(!raw)return 30000;
+ const ms=Number.isFinite(+raw)?+raw*1000:Date.parse(raw)-Date.now();
+ return Number.isFinite(ms)?Math.max(1000,ms):30000;
+}
+function limited(src){
+ const seconds=Math.ceil(((cooldown.get(src)||0)-Date.now())/1000);
+ if(seconds>0)throw Error('访问受限，约 '+seconds+' 秒后可重试');
+}
+async function request(src,url){
+ const job=(queues.get(src)||Promise.resolve()).then(async()=>{
+  for(let attempt=0;attempt<2;attempt++){
+   limited(src);
+   await pause((ready.get(src)||0)-Date.now());
+   ready.set(src,Date.now()+({[pub]:450,[cr]:1100,[pm]:400,[oa]:1000})[src]);
+   let res;
+   try{
+    res=await fetch(url,{signal:AbortSignal.timeout(16000),credentials:'omit',referrerPolicy:'no-referrer'});
+   }catch(err){
+    if(!attempt&&err.name!=='TimeoutError'){await pause(1200);continue}
+    throw Error(err.name==='TimeoutError'?'请求超时':'网络连接失败');
+   }
+   if(res.status===429||(!res.ok&&res.status===503&&res.headers?.get('Retry-After'))){
+    const delay=retryDelay(res,await res.json().catch(()=>null));
+    cooldown.set(src,Date.now()+delay);
+    if(!attempt&&delay<=3000){await pause(delay);continue}
+    limited(src);
+   }
+   if(!attempt&&res.status>=500){await pause(1500);continue}
+   if(!res.ok)throw Error('HTTP '+res.status);
+   return res.json();
+  }
+ });
+ queues.set(src,job.catch(()=>{}));
+ return job;
+}
 async function ncbi(action,params){
- const slot=Math.max(Date.now(),nextRequest);
- nextRequest=slot+450;
- await new Promise(resolve=>setTimeout(resolve,slot-Date.now()));
  const query=new URLSearchParams({db:'pubmed',retmode:'json',tool:'mypaperaccepted',...params});
- const res=await fetch('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'+action+'.fcgi?'+query,
- {signal:AbortSignal.timeout(20000),credentials:'omit',referrerPolicy:'no-referrer'});
- if(res.status===429){nextRequest=Math.max(nextRequest,Date.now()+3000);throw Error('访问频率受限，请稍后重试')}
- if(!res.ok)throw Error('HTTP '+res.status);
- const data=await res.json();
+ const data=await request(pub,'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'+action+'.fcgi?'+query);
  if(data.error||data.esearchresult?.ERROR)throw Error('请检查 PubMed 检索式');
  return data;
 }
-async function pubmed(q,y,size,strict){
+async function pubmed(q,y,size,strict,end){
  const term=strict?q.split(/\s+/).filter(t=>!/^and$/i.test(t)).map(t=>t+'[Title]').join(' AND '):q;
  const {esearchresult:r}=await ncbi('esearch',{term,sort:'relevance',retmax:size,
- ...(y?{datetype:'pdat',mindate:y,maxdate:'3000'}:{})});
+ ...(y||end?{datetype:'pdat',mindate:y||'1000',maxdate:end||'3000'}:{})});
  if(!Array.isArray(r?.idlist)||r.errorlist?.fieldsnotfound?.length||r.errorlist?.phrasesnotfound?.length||
  r.warninglist?.quotedphrasesnotfound?.length||r.warninglist?.phrasesignored?.length)
  throw Error('部分检索词或字段无法识别，请检查拼写和引号');
@@ -92,48 +199,79 @@ async function pubmed(q,y,size,strict){
  const x=result?.[pmid];
  if(!x||x.error)throw Error('书目返回不完整，请重试');
  const doi=clean(x.articleids?.find(id=>id.idtype==='doi')?.value).toLowerCase();
- return {pmid,doi,title:clean(x.title),authors:(x.authors||[]).map(a=>clean(a.name)).filter(Boolean),
+ return {pmid,doi,types:x.pubtype,title:clean(x.title),authors:(x.authors||[]).map(a=>clean(a.name)).filter(Boolean),
  year:clean(x.pubdate||x.epubdate).match(/\d{4}/)?.[0]||'',journal:clean(x.fulljournalname||x.source),
  src:pub,url:'https://pubmed.ncbi.nlm.nih.gov/'+pmid+'/'};
  });
 }
-async function lookup(src,q,y,n,strict=false){
+async function lookup(src,q,y,n,strict=false,end=''){
+ const key=JSON.stringify([src,q,y,n,strict,end]);
+ const hit=cache.get(key);
+ if(hit&&hit.until>Date.now())return hit.rows;
+ if(active.has(key))return active.get(key);
+ const promise=loadRows(src,q,y,n,strict,end).then(items=>{
+ const rows=items.filter(p=>!end||(p.year&&+p.year<=+end));
+ if(cache.size>=60)cache.delete(cache.keys().next().value);
+ cache.set(key,{rows,until:Date.now()+600000});
+ return rows;
+ }).finally(()=>active.delete(key));
+ active.set(key,promise);
+ return promise;
+}
+async function loadRows(src,q,y,n,strict,end){
  const cross=src===cr,alex=src===oa,zh=chinese(q);
  const size=zh||strict?Math.min(100,Math.max(50,n*3)):Math.min(50,n*2);
- if(src===pub)return selectRows(await pubmed(q,y,size,strict),q,y,strict);
+ if(src===pub)return selectRows(await pubmed(q,y,size,strict,end),q,y,strict);
  const url=new URL(alex?'https://api.openalex.org/works':cross?'https://api.crossref.org/works':'https://www.ebi.ac.uk/europepmc/webservices/rest/search');
  const text=zh?terms(q).join(' '):q;
- const since=y?'from-pub-date:'+y+'-01-01':'';
+ const since=[y&&'from-pub-date:'+y+'-01-01',end&&'until-pub-date:'+end+'-12-31'].filter(Boolean).join(',');
  if(alex){
  const filters=y?['from_publication_date:'+y+'-01-01']:[];
+ if(end)filters.push('to_publication_date:'+end+'-12-31');
  if(zh)filters.push('title.search:'+text.replace(/[|:!]/g,' '));
- url.search=new URLSearchParams({per_page:size,select:'title,doi,id,authorships,publication_year,primary_location',
+ url.search=new URLSearchParams({per_page:size,select:'title,doi,id,authorships,publication_year,primary_location,type',
  ...(zh?{}:{search:q}),...(filters.length?{filter:filters.join(',')}:{})});
  }else if(cross){
- url.search=new URLSearchParams({[zh||strict?'query.title':'query.bibliographic']:text,rows:size,...(since?{filter:since}:{})});
+ url.search=new URLSearchParams({[zh||strict?'query.title':'query.bibliographic']:text,rows:size,select:'DOI,title,author,published,issued,container-title,URL,type',...(since?{filter:since}:{})});
  }else{
- url.search=new URLSearchParams({query:y?'('+q+') AND FIRST_PDATE:['+y+'-01-01 TO 2999-12-31]':q,format:'json',pageSize:size});
+ url.search=new URLSearchParams({query:y||end?'('+q+') AND FIRST_PDATE:['+(y||'1000')+'-01-01 TO '+(end||'2999')+'-12-31]':q,format:'json',pageSize:size});
  }
- const res=await fetch(url,{signal:AbortSignal.timeout(22000),credentials:'omit'});
- if(!res.ok)throw Error('HTTP '+res.status);
- const data=await res.json();
+ const data=await request(src,url);
  const rows=(alex?data.results:cross?data.message.items:data.resultList.result).map(x=>{
  const doi=clean(x.DOI||x.doi).toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//,"");
- if(alex)return {title:clean(x.title),doi,src,authors:(x.authorships||[]).map(a=>clean(a.author?.display_name)).filter(Boolean),
+ if(alex)return {types:[x.type],title:clean(x.title),doi,src,authors:(x.authorships||[]).map(a=>clean(a.author?.display_name)).filter(Boolean),
  year:clean(x.publication_year),journal:clean(x.primary_location?.source?.display_name),url:doi?'https://doi.org/'+doi:x.id};
- return {pmid:!cross&&x.source==='MED'?clean(x.id):'',title:clean(cross?x.title?.[0]:x.title),authors:cross?(x.author||[]).map(a=>[a.family,a.given].filter(Boolean).join(', ')||a.name).filter(Boolean).map(clean):clean(x.authorString).replace(/\.$/,'').split(', ').filter(Boolean),
+ return {types:cross?[x.type]:[x.pubType],pmid:!cross&&x.source==='MED'?clean(x.id):'',title:clean(cross?x.title?.[0]:x.title),authors:cross?(x.author||[]).map(a=>[a.family,a.given].filter(Boolean).join(', ')||a.name).filter(Boolean).map(clean):clean(x.authorString).replace(/\.$/,'').split(', ').filter(Boolean),
  year:clean(x.published?.['date-parts']?.[0]?.[0]||x.issued?.['date-parts']?.[0]?.[0]||x.pubYear),journal:clean(x['container-title']?.[0]||x.journalTitle),doi,src,
  url:doi?'https://doi.org/'+encodeURIComponent(doi).replace(/%2F/g,'/'):cross?x.URL:'https://europepmc.org/article/'+encodeURIComponent(x.source)+'/'+encodeURIComponent(x.id)}
  });
  return selectRows(rows,q,y,strict);
 }
+function hasKind(row,kind){
+ if(!kind)return true;
+ const labels=(row.types||[]).join(' ').toLowerCase();
+ const patterns={journal:/\b(article|review)\b/,review:/\breview\b|meta-analysis/,
+  preprint:/\bpreprint\b|posted-content/,book:/\bbook\b|monograph/,conference:/conference|proceedings/};
+ return kind==='journal'?patterns.journal.test(labels)&&!patterns.conference.test(labels):patterns[kind].test(labels);
+}
+function samePaper(a,b){
+ if(a.doi&&b.doi)return a.doi===b.doi;
+ if(a.pmid&&b.pmid)return a.pmid===b.pmid;
+ if(a.url&&a.url===b.url&&a.title===b.title)return true;
+ return !!(a.year&&a.year===b.year&&a.authors?.[0]&&b.authors?.[0]&&
+  normalize(a.authors[0])===normalize(b.authors[0])&&normalize(a.title)===normalize(b.title));
+}
 function merge(groups,max){
  const found=[];
  for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const g of groups){
  const p=g[i];if(!p)continue;
- const old=found.find(row=>(p.doi&&row.doi===p.doi)||(p.pmid&&row.pmid===p.pmid)||(!p.doi&&!p.pmid&&p.url&&p.url===row.url&&p.title===row.title));
+ const matches=found.filter(row=>samePaper(p,row));
+ const old=matches.find(row=>(p.doi&&p.doi===row.doi)||(p.pmid&&p.pmid===row.pmid))
+  ||(matches.length===1?matches[0]:null);
  if(old){
  if(!old.src.split(' · ').includes(p.src))old.src+=' · '+p.src;
+ if(p.rank>old.rank){old.rank=p.rank;old.reason=p.reason;old.title=p.title}
+ old.types=[...new Set([...(old.types||[]),...(p.types||[])])];
  old.pmid||=p.pmid;old.doi||=p.doi;
  }else if(found.length<max)found.push({...p});
  }
@@ -143,6 +281,7 @@ function display(p){
  const card=document.createElement('article'),link=document.createElement(/^https:\/\//i.test(p.url)?'a':'strong');
  link.textContent=p.title;if(link.tagName==='A'){link.href=p.url;link.target='_blank';link.rel='noopener noreferrer'}
  card.append(link);
+ if(p.reason){const hint=document.createElement('small');hint.textContent=p.reason;card.append(hint)}
  for(const line of [p.authors.join('; '),[p.year,p.journal,p.src,p.doi].filter(Boolean).join(' · ')]){
  const el=document.createElement('p');el.textContent=line;card.append(el)}
  if(/^\d+$/.test(p.pmid)){
@@ -152,34 +291,106 @@ function display(p){
  }
  $('results').append(card)
 }
+function plan(q,english,source,strict,exact){
+ const zh=chinese(q);
+ const local=zh?(exact?normalize(q):segment(q).join(' ')):q;
+ const tasks=[];
+ function add(text,providers,translated){
+  for(const src of providers)tasks.push({text,src,translated,strict:translated||(!zh&&strict)});
+ }
+ if(!zh)add(q,source==='all'?[pub,cr,pm]:[source],false);
+ else{
+  if(source==='all')add(local,[oa,cr],false);
+  else if(!english||![pub,pm].includes(source))add(local,[source],false);
+  if(english)add(english,source==='all'?[pub,pm]:[source],true);
+ }
+ return tasks;
+}
+function annotate(rows,task){
+ return rows.map(p=>{
+  const rank=score(p.title,task.text);
+  const why=rank===100?'题名相同':rank===90?'连续短语':rank===75?'全部关键词':'数据库相关匹配';
+  return {...p,rank,reason:(task.translated?'英文扩展 · ':'')+why+' · '+task.text};
+ });
+}
+function ranked(groups){
+ return merge(groups,Infinity).sort((a,b)=>b.rank-a.rank);
+}
+let candidates=[],pageSize=20,shown=0;
+function render(){
+ papers=candidates.slice(0,shown);
+ $('results').replaceChildren();
+ papers.forEach(display);
+ $('tools').hidden=!papers.length;
+ $('more').hidden=candidates.length<=shown;
+ $('more').textContent='显示更多候选（剩余 '+Math.max(0,candidates.length-shown)+' 条）';
+}
+$('more').onclick=()=>{shown+=pageSize;render();summary()};
+let pending=0,notices=[],failures=[],attempts=0;
+function summary(){
+ const count=pending?'正在检索，剩余 '+pending+' 个请求组，已显示 '+papers.length+' 条':
+  failures.length===attempts?'本次请求全部失败，暂时无法判断是否有匹配。':
+  '已显示 '+papers.length+' 条，共 '+candidates.length+' 条去重候选'+(failures.length?'（部分来源未完成）':'');
+ const waits=[...new Set(failures.map(f=>f.src))].map(src=>{
+  const seconds=Math.ceil(((cooldown.get(src)||0)-Date.now())/1000);
+  return seconds>0?src+' 暂停访问，'+seconds+' 秒后可重试':'';
+ });
+ $('status').textContent=[count,...notices,...failures.map(f=>f.message),...waits].filter(Boolean).join('\n');
+}
+let ticker;
 $('search').onsubmit=async e=>{
  e.preventDefault();
- const qs=$('terms').value.split(/\n/).map(q=>q.trim()).filter(Boolean);
- papers=[];$('results').replaceChildren();$('tools').hidden=true;
- if(!qs.length||qs.length>3){$('status').textContent='请输入 1–3 行检索词';return}
- const max=+$('limit').value,y=$('year').value,s=$('source').value;
- const groups=[],errors=[],strict=$('strict').checked;
- if(strict&&qs.some(q=>!chinese(q)&&(/[\[\]"()]|\b(?:OR|NOT)\b/i.test(q)||!titleMatch(q,q)))){
- $('status').textContent='英文题名限制只支持普通关键词。使用高级语法时请关闭该选项。';return}
-
- if(qs.some(q=>chinese(q)&&(!terms(q).length||/\b(?:OR|NOT)\b/i.test(q)))){
- $('status').textContent='中文题名检索请用空格表示同时包含，换行表示或，暂不支持 NOT。';return}
- $('go').disabled=true;
+ if($('go').disabled)return;
+ clearInterval(ticker);
+ const qs=lines(),y=$('year').value,end=$('end').value,source=$('source').value;
+ const kind=$('kind').value,strict=$('strict').checked,exact=$('exact').checked;
+ pageSize=shown=+$('limit').value;
+ candidates=[];render();
+ function warn(msg){$('status').textContent=msg}
+ if(!qs.length||qs.length>3)return warn('请输入 1–3 行检索词');
+ if(y&&end&&+y>+end)return warn('起始年份不能大于截止年份。');
+ if(strict&&qs.some(q=>!chinese(q)&&(/[\[\]"()]|\b(?:OR|NOT)\b/i.test(q)||!titleMatch(q,q))))
+  return warn('英文题名限制只支持普通关键词。使用高级语法时请关闭该选项。');
+ if(qs.some(q=>chinese(q)&&(!segment(q).length||/\b(?:OR|NOT)\b/i.test(q))))
+  return warn('中文题名检索请用空格表示同时包含，换行表示或，暂不支持 NOT。');
+ const translations=$('translation').value.split(/\n/).map(t=>t.trim());
+ let index=0;
+ notices=[];failures=[];
+ const plans=qs.map((q,i)=>{
+  const english=chinese(q)&&$('bilingual').checked?translations[index++]||'':'';
+  if(chinese(q)&&$('bilingual').checked&&!english)notices.push('第 '+(i+1)+' 行未扩展，可手动填写英文词。');
+  return plan(q,english,source,strict,exact);
+ });
+ if(plans.flat().some(t=>t.translated&&(chinese(t.text)||!titleMatch(t.text,t.text)||/[\[\]"()]|\b(?:OR|NOT)\b/i.test(t.text))))
+  return warn('英文扩展请使用普通英文关键词，不含括号、引号或高级语法。');
+ const batches=plans.map(()=>[]);
+ attempts=pending=plans.flat().length;
+ const controls=[...$('search').elements,$('example')];
+ controls.forEach(el=>el.disabled=true);
+ summary();
+ ticker=setInterval(()=>{summary();if(!pending&&![...cooldown.values()].some(t=>t>Date.now()))clearInterval(ticker)},1000);
  try{
- for(const [i,q] of qs.slice(0,max).entries()){
- $('status').textContent='正在检索第 '+(i+1)+' 行…';
- if(i)await new Promise(r=>setTimeout(r,1050));
- const batches=await Promise.all((s==='all'?(chinese(q)?[oa,cr]:[pub,cr,pm]):[s]).map(async src=>{
- try{
- return await lookup(src,q,y,max,strict)}catch(err){errors.push('第 '+(i+1)+' 行 '+src+' 请求失败（'+err.message+'）');return []}
- }));
- groups.push(selectRows(merge(batches,batches.flat().length),q,y,strict).slice(0,max));
- if(chinese(q)&&!batches.some(batch=>batch.length))errors.push('第 '+(i+1)+' 行未取得匹配题名。可缩短词组、用空格分词或另查英文名。');
+  await Promise.all(plans.map(async(tasks,i)=>{
+   await Promise.all(tasks.map(async(task,j)=>{
+    try{
+     const rows=await lookup(task.src,task.text,y,pageSize,task.strict,end);
+     batches[i][j]=annotate(rows.filter(row=>hasKind(row,kind)),task);
+    }catch(err){
+     const msg=cooldown.get(task.src)>Date.now()?'本次访问受限':err.message;
+     failures.push({src:task.src,i,message:'第 '+(i+1)+' 行 '+task.src+' · '+msg});
+    }finally{
+     pending--;
+     candidates=merge(batches.map(g=>ranked(g.filter(Boolean))),Infinity);
+     render();summary();
+    }
+   }));
+   if(!batches[i].some(g=>g.length)&&!failures.some(f=>f.i===i))
+    notices.push('第 '+(i+1)+' 行返回的候选中没有匹配，可调整分词或补充英文。');
+  }));
+ }finally{
+  controls.forEach(el=>el.disabled=false);
+  summary();
  }
- papers=merge(groups,max);
- $('status').textContent=['共 '+papers.length+' 条结果',...errors].join('\n');
- $('tools').hidden=!papers.length;papers.forEach(display)
- }finally{$('go').disabled=false}
 };
 function output(type,rows){
  if(type==='CSV')return '\uFEFF'+[['标题','作者','年份','期刊','DOI','PMID','来源','链接'],...rows.map(p=>[p.title,p.authors.join('; '),p.year,p.journal,p.doi,p.pmid,p.src,p.url])].map(row=>row.map(x=>'"'+String(x||'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
@@ -187,7 +398,7 @@ function output(type,rows){
  return rows.map(p=>{
  if(type==='RIS')return [['TY','GEN'],['TI',p.title],...p.authors.map(a=>['AU',a]),['PY',p.year],['JO',p.journal],['DO',p.doi],['AN',p.pmid],['UR',p.url],['ER','']].filter(([k,v])=>v||k==='ER').map(([k,v])=>k+'  - '+v).join('\r\n');
  let h=2166136261;for(const c of p.doi||p.title)h=Math.imul(h^c.codePointAt(0),16777619);
- let key='seedlit'+(h>>>0).toString(16);while(used.has(key))key+='x';used.add(key);
+ let key='mypaperaccepted'+(h>>>0).toString(16);while(used.has(key))key+='x';used.add(key);
  const fields={title:p.title,author:p.authors.join(' and '),year:p.year,journal:p.journal,doi:p.doi,pmid:p.pmid,url:p.url};
  return '@misc{'+key+',\n'+Object.entries(fields).filter(([,v])=>v).map(([k,v])=>'  '+k+' = {'+v.replace(/[{}%&#_$]/g,'\\$&')+'}').join(',\n')+'\n}'
  }).join('\r\n\r\n')

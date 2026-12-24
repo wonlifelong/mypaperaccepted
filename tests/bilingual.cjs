@@ -1,0 +1,63 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const document={getElementById:()=>({children:[]})};
+const script=fs.readFileSync('docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const replies=[],calls=[];
+let clock=1000000;
+const Date=class extends global.Date{static now(){return clock}};
+const setTimeout=(fn,ms)=>{clock+=ms;fn()};
+async function fetch(url){
+ calls.push([String(url),clock]);
+ const [status,body,delay]=replies.shift();
+ return {status,ok:status===200,json:async()=>body,headers:{get:()=>delay}};
+}
+eval(script+`
+(async()=>{
+ assert.deepEqual(segment('赤皮青冈种子的萌发'),['赤皮青冈','种子','萌发']);
+ assert.equal(translate('赤皮青冈种子萌发'),'Quercus gilva seed germination');
+ assert.equal(translate('未知物种种子'),'');
+ assert.equal(translate('内生真菌多样性'),'endophytic fungi diversity');
+ assert.equal(translate('机器学习'),'machine learning');
+ assert.equal(translate('赤皮青冈 DNA'),'Quercus gilva DNA');
+ const tasks=plan('赤皮青冈种子萌发','Quercus gilva seed germination','all',false,false);
+ assert.deepEqual(tasks.map(t=>t.src),[oa,cr,pub,pm]);
+ assert.deepEqual(plan('种子萌发','','all',false,false).map(t=>t.src),[oa,cr]);
+ assert.equal(plan('种子萌发','seed germination',pub,false,false).length,1);
+ const title='赤皮青冈种子的休眠与萌发特性';
+ assert(titleMatch(title,tasks[0].text));
+ assert(!titleMatch(title,plan('赤皮青冈种子萌发','',oa,false,true)[0].text));
+ assert(!titleMatch('种子萌发研究',tasks[0].text));
+ assert(titleMatch('Germination of seeds','seed germination'));
+ assert(!titleMatch('Seedling development','seed'));
+ const rankedRows=ranked([annotate([{title:'种子的萌发特征'},{title:'种子萌发特征'},{title:'种子萌发'}],{text:'种子 萌发'})]);
+ assert.deepEqual(rankedRows.map(x=>x.rank),[100,90,75]);
+ assert(hasKind({types:['Journal Article','Review']},'review'));
+ assert(!hasKind({types:['proceedings-article']},'journal'));
+ const a={title:'test',year:'2020',authors:['Li'],src:oa};
+ assert.equal(merge([[a],[{...a,src:cr}]],5).length,1);
+ assert.equal(merge([[{...a,doi:'a'}],[{...a,doi:'b'}]],5).length,2);
+ assert.equal(merge([[a],[{...a,authors:[]}]],5).length,2);
+ assert.equal(clean('&amp;lt;i&amp;gt;Quercus&amp;lt;/i&amp;gt;'),'Quercus');
+ replies.push([429,{retryAfter:31}]);
+ await assert.rejects(request(oa,'a'),/31/);
+ await assert.rejects(request(oa,'b'),/受限/);
+ assert.equal(calls.length,1);
+ replies.push([200,{}]);
+ await request(pm,'other');
+ clock+=32000;
+ replies.push([429,{},'2'],[200,{ok:true}]);
+ assert((await request(oa,'c')).ok);
+ assert(calls.at(-1)[1]-calls.at(-2)[1]>=2000);
+ replies.push([503,{}],[200,{}]);
+ await request(cr,'transient');
+ const data={results:[{title:'种子的萌发',publication_year:2019},{title:'种子萌发',publication_year:2024}]};
+ replies.push([200,data]);
+ const before=calls.length;
+ const search=()=>lookup(oa,'种子 萌发','',5,false,'2020');
+ const [one,two]=await Promise.all([search(),search()]);
+ assert.equal(one.length,1);assert.deepEqual(one,two);await search();
+ assert.equal(calls.length,before+1);
+ clock+=601000;replies.push([200,data]);await search();
+ assert.equal(calls.length,before+2);
+ console.log('Bilingual, relevance, deduplication, throttling and cache checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1})
+`);
