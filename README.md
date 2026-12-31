@@ -1,31 +1,58 @@
-# SeedLit 公用版运行说明
+# mypaperaccepted
 
-公用版以 public_app.py 为入口。原有 app.py 是本地工作台，继续使用个人 SQLite 数据库。
+**Find papers, refine your question, and follow the evidence.**
 
-## 本机试用
+[![Open web app](https://img.shields.io/badge/Open-Web%20App-2563EB?style=for-the-badge)](https://wonlifelong.github.io/mypaperaccepted/)
 
-在 Windows 项目目录双击 start-public.bat，或从已安装依赖的环境运行：
+A lightweight bilingual literature discovery tool for researchers. Search across public scholarly indexes using Chinese or English, refine queries, and jump directly to the source records.
 
-~~~powershell
-.\.venv\Scripts\python.exe -m streamlit run public_app.py --server.address 127.0.0.1 --server.port 8502 --server.headless true
-~~~
+## What you can do
 
-打开 [本机检索页](http://127.0.0.1:8502)。三家公开数据源可能按来源限流。如需提高 OpenAlex 配额，在本机 .env 或托管平台的环境变量中设置 OPENALEX_API_KEY。可将项目里的 .env.public.example 或公用版压缩包里的 .env.example 复制为 .env。设置 CONTACT_EMAIL 后，OpenAlex 和 Crossref 请求会携带此联系邮箱。
+- Search PubMed, OpenAlex, Crossref and Europe PMC from the public web app.
+- Expand Chinese topics into editable English terms for bilingual discovery.
+- Prioritize title relevance, narrow by year, and select a source for advanced queries.
+- Open the original bibliographic records and reuse results in your research workflow.
 
-## 运行在支持 Python 的服务器
+## Workflow preview
 
-如使用 Streamlit Community Cloud，将公用版压缩包解压后的源码提交到 GitHub。压缩包根目录带有供平台读取的 requirements.txt。创建应用时选择仓库、分支，并将入口设为 public_app.py。可在 Advanced settings 的 Secrets 中添加顶层 OPENALEX_API_KEY 和 CONTACT_EMAIL。[Community Cloud 部署文档](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
+![Search interface](docs/previews/search.png)
 
-选择支持长期 Python 进程和 WebSocket 的托管环境，安装 requirements-public.txt 依赖，启动 public_app.py。项目提供 Dockerfile，可用下列命令在容器中试跑。
+*Actual local capture of the public search page.*
 
-~~~sh
-docker build -t seedlit-public .
-docker run --rm --env-file .env -p 127.0.0.1:8502:8501 seedlit-public
-~~~
+```text
+Research question (中文 or English)
+              |
+    Edit terms and choose indexes
+              |
+    Search and rank title matches
+              |
+    Review papers and open source records
+```
 
-上述端口绑定用于本机试跑。如果没有 .env，省略 --env-file .env。部署到公网时，由托管平台或反向代理提供 HTTPS 和 WebSocket 转发，并根据预计流量设置入口的请求限额。应用单个进程最多同时接受两个检索，单轮最多三行、三十条结果。公开服务应指向 public_app.py。容器构建清单只复制公用版所需代码、模板和页面文字。
+[Try the live search interface](https://wonlifelong.github.io/mypaperaccepted/).
 
-## 发布前核对
+## Public web app and self-hosting
 
-公开源码可使用 SeedLit-public.zip。把个人数据库、PDF、.env 和联网验收原始记录留在本机。发布方可在站点页面的版权说明中添加实际问题反馈渠道和部署日志说明。公用入口的依赖清单只包含检索及界面所需软件。若同时分发本地 PDF 工作台，确定项目许可证时应一并查看 PyMuPDF 的许可条款。[PyMuPDF 许可说明](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)
+The GitHub Pages interface is in `docs/index.html`. A separate Python/Streamlit public entry point is available in `public_app.py`.
 
+```sh
+python -m pip install -r requirements-public.txt
+python -m streamlit run public_app.py --server.address 127.0.0.1 --server.port 8502
+```
+
+Open [the local interface](http://127.0.0.1:8502). On Windows, `start-public.bat` can also launch the app when its environment is prepared.
+
+For server deployment, configure the Streamlit entry point as `public_app.py`. Copy `.env.example` into a private `.env` if needed, configure `OPENALEX_API_KEY` for the Python service and `CONTACT_EMAIL` for polite API requests. Never commit credentials.
+
+```sh
+docker build -t mypaperaccepted .
+docker run --rm -p 127.0.0.1:8502:8501 mypaperaccepted
+```
+
+For a public deployment, configure HTTPS, WebSocket forwarding and request limits. The Python service limits concurrent searches and result counts. External sources may throttle requests. The browser-based app depends on public API availability and does not share a centrally managed quota.
+
+## Data sources
+
+[PubMed](https://pubmed.ncbi.nlm.nih.gov/) · [OpenAlex](https://openalex.org/) · [Crossref](https://www.crossref.org/) · [Europe PMC](https://europepmc.org/)
+
+This independent research tool links to source records. Check original articles, metadata and applicable publisher rights before using material in your work.
